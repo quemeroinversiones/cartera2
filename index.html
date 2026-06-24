@@ -1,0 +1,1691 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cartera de Inversiones</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.8.0/dist/tabler-icons.min.css">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f0f2f5;--bg2:#ffffff;--bg3:#f4f6f9;
+  --border:rgba(0,0,0,0.08);--border2:rgba(0,0,0,0.13);
+  --text:#1a2033;--text2:#5a6480;--text3:#9aa0b4;
+  --green:#16a34a;--green-bg:rgba(22,163,74,0.10);
+  --red:#dc2626;--red-bg:rgba(220,38,38,0.10);
+  --amber:#d97706;--amber-bg:rgba(217,119,6,0.10);
+  --blue:#2563eb;--blue-bg:rgba(37,99,235,0.10);
+  --purple:#7c3aed;--purple-bg:rgba(124,58,237,0.10);
+  --radius:10px;--radius-lg:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.5;}
+.shell{display:flex;min-height:100vh;}
+.sidebar{width:220px;min-width:220px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:24px 0;}
+.sidebar-logo{padding:0 20px 20px;border-bottom:1px solid var(--border);margin-bottom:16px;}
+.sidebar-logo span{font-size:15px;font-weight:700;}
+.sidebar-logo small{display:block;font-size:11px;color:var(--text3);margin-top:2px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 20px;font-size:13px;color:var(--text2);cursor:pointer;transition:all 0.15s;border-left:2px solid transparent;}
+.nav-item:hover{color:var(--text);background:var(--bg3);}
+.nav-item.active{color:var(--blue);background:var(--blue-bg);border-left-color:var(--blue);}
+.nav-item i{font-size:17px;}
+.main{flex:1;overflow:hidden;}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:16px 28px;border-bottom:1px solid var(--border);background:var(--bg2);}
+.content{padding:24px 28px;overflow-y:auto;height:calc(100vh - 61px);}
+.page{display:none;}
+.page.active{display:block;}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid var(--text3);border-top-color:var(--blue);border-radius:50%;animation:spin 0.8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.refresh-btn{background:none;border:none;color:var(--text3);cursor:pointer;font-size:13px;padding:2px 6px;border-radius:6px;transition:all 0.15s;}
+.refresh-btn:hover{color:var(--blue);background:var(--blue-bg);}
+/* Tables */
+.tbl-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;}
+.tbl-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);}
+table{width:100%;border-collapse:collapse;font-size:12.5px;}
+thead th{padding:9px 12px;text-align:left;font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:0.06em;border-bottom:1px solid var(--border);white-space:nowrap;}
+tbody tr{border-bottom:1px solid var(--border);transition:background 0.1s;}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:var(--bg3);}
+td{padding:9px 12px;color:var(--text);vertical-align:middle;}
+td.r{text-align:right;font-variant-numeric:tabular-nums;}
+td.c{text-align:center;}
+.pos{color:var(--green);}
+.neg{color:var(--red);}
+.muted{color:var(--text3);}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:500;}
+.badge.open{background:var(--blue-bg);color:var(--blue);}
+.badge.closed{background:var(--bg3);color:var(--text3);}
+.badge.win{background:var(--green-bg);color:var(--green);}
+.badge.loss{background:var(--red-bg);color:var(--red);}
+.badge.sl{background:var(--red-bg);color:var(--red);}
+.badge.tp{background:var(--green-bg);color:var(--green);}
+.badge.near{background:var(--amber-bg);color:var(--amber);}
+/* Alerts */
+.alert-panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:24px;overflow:hidden;}
+.alert-panel-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border);background:rgba(239,68,68,0.04);}
+.alert-panel-head h2{font-size:14px;font-weight:600;}
+.alert-count{background:var(--red-bg);color:var(--red);font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;}
+.alert-row{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--border);}
+.alert-row:last-child{border-bottom:none;}
+.alert-row:hover{background:var(--bg3);}
+.alert-ticker{font-weight:700;font-size:13px;min-width:70px;}
+.alert-broker{font-size:11px;color:var(--text3);min-width:90px;}
+.alert-name{color:var(--text2);font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.alert-detail{font-size:12px;display:flex;align-items:center;gap:10px;}
+.alert-empty{padding:18px 18px;color:var(--text3);font-size:13px;display:flex;align-items:center;gap:8px;}
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:100;display:flex;align-items:center;justify-content:center;}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-lg);width:720px;max-width:96vw;max-height:92vh;overflow-y:auto;}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--border);}
+.modal-body{padding:22px 24px;}
+.modal-foot{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:16px 24px;border-top:1px solid var(--border);}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.form-group{display:flex;flex-direction:column;gap:5px;}
+.form-group.full{grid-column:1/-1;}
+label.fl{font-size:12px;color:var(--text2);font-weight:500;}
+label.fl .req{color:var(--red);}
+input,select,textarea{background:var(--bg3);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:13px;padding:8px 11px;outline:none;width:100%;transition:border-color 0.15s;}
+input:focus,select:focus,textarea:focus{border-color:var(--blue);}
+select option{background:var(--bg2);}
+.input-auto{background:var(--bg);border-style:dashed;color:var(--text2);cursor:not-allowed;}
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;border:none;transition:all 0.15s;}
+.btn-primary{background:var(--blue);color:#fff;}
+.btn-primary:hover{background:#1d4ed8;}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border2);}
+.btn-ghost:hover{background:var(--bg3);color:var(--text);}
+.btn-danger{background:var(--red-bg);color:var(--red);border:1px solid rgba(239,68,68,0.2);}
+.btn-danger:hover{background:rgba(239,68,68,0.2);}
+.btn-icon{padding:6px 8px;}
+.btn-sm{padding:5px 11px;font-size:12px;}
+/* Section */
+.section-title{display:flex;align-items:center;gap:10px;margin:20px 0 14px;}
+.section-title h2{font-size:15px;font-weight:600;}
+.section-title .line{flex:1;height:1px;background:var(--border);}
+.section-sep{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.07em;color:var(--text3);grid-column:1/-1;padding-top:8px;border-top:1px solid var(--border);margin-top:4px;}
+/* Dist */
+.dist-bar{height:8px;border-radius:99px;background:var(--bg3);overflow:hidden;margin:8px 0 4px;display:flex;}
+.dist-seg{height:100%;transition:width 0.4s;}
+.dist-legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;}
+.dist-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);}
+.dist-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.tbl-scroll{overflow-x:auto;}
+/* Tabla con bordes visibles */
+.tbl-bordered{border-collapse:collapse;}
+.tbl-bordered th,.tbl-bordered td{border:1px solid var(--border2);padding:8px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;}
+.tbl-bordered thead th{background:var(--bg3);font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.05em;}
+.tbl-bordered tbody tr:hover{background:var(--bg3);}
+.tbl-bordered tbody tr:last-child td{border-bottom:1px solid var(--border2);}
+/* Celdas de texto (ticker, nombre, broker, fecha) alineadas a la izquierda */
+.tbl-bordered td.l,.tbl-bordered th.l{text-align:left;}
+/* KPI grid — 4 columnas fijas en desktop */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px;}
+.kpi{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;display:flex;flex-direction:column;gap:4px;}
+.kpi label{font-size:11px;text-transform:uppercase;letter-spacing:0.07em;color:var(--text3);display:block;}
+.kpi .val{font-size:20px;font-weight:700;line-height:1.2;}
+.kpi .val.pos{color:var(--green);}
+.kpi .val.neg{color:var(--red);}
+.kpi .val.neu{color:var(--text);}
+.kpi .sub{font-size:12px;color:var(--text3);margin-top:2px;}
+.kpi .sub.pos{color:var(--green);}
+.kpi .sub.neg{color:var(--red);}
+/* Dólar bar — 3 tarjetas */
+.dolar-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;}
+.dolar-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 18px;display:flex;flex-direction:column;gap:4px;}
+.dolar-card label{font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text3);}
+.dolar-card .val{font-size:18px;font-weight:700;color:var(--text);}
+.dolar-card .val.pos{color:var(--green);}
+.dolar-card .sub{font-size:11px;color:var(--text3);}
+.empty{text-align:center;padding:40px 20px;color:var(--text3);}
+.empty i{font-size:32px;display:block;margin-bottom:10px;opacity:0.4;}
+.edit-hint{font-size:11px;color:var(--text3);margin-bottom:14px;display:flex;align-items:center;gap:6px;}
+/* Liquidez page */
+.liq-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:680px;}
+.liq-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;}
+.liq-card h3{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.liq-total{margin-top:20px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;max-width:680px;}
+.liq-total-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.liq-total-row:last-child{border-bottom:none;font-weight:700;font-size:15px;padding-top:12px;}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <div class="sidebar-logo"><span>📊 Cartera</span><small>Seguimiento de inversiones</small></div>
+  <div class="nav-item active" data-page="dashboard"><i class="ti ti-layout-dashboard"></i> Dashboard</div>
+  <div class="nav-item" data-page="rv"><i class="ti ti-chart-candle"></i> Renta Variable</div>
+  <div class="nav-item" data-page="rf"><i class="ti ti-building-bank"></i> Renta Fija</div>
+  <div class="nav-item" data-page="liquidez"><i class="ti ti-wallet"></i> Liquidez</div>
+  <div class="nav-item" data-page="depositos"><i class="ti ti-arrows-exchange"></i> Depósitos / Retiros</div>
+  <div class="nav-item" data-page="config"><i class="ti ti-settings"></i> Configuración</div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <span id="topbar-title" style="font-weight:600;font-size:15px;">Dashboard</span>
+    <div style="display:flex;gap:8px;" id="topbar-actions"></div>
+  </div>
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div id="dolar-bar-dash" class="dolar-bar"></div>
+      <div class="alert-panel" id="alert-panel">
+        <div class="alert-panel-head">
+          <i class="ti ti-bell-ringing" style="font-size:18px;color:var(--amber);"></i>
+          <h2>Alertas de operación</h2>
+          <span class="alert-count" id="alert-count">0</span>
+          <span style="font-size:12px;color:var(--text3);margin-left:auto;">Stop Loss y Take Profit alcanzados</span>
+        </div>
+        <div id="alert-body"></div>
+      </div>
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div class="section-title"><h2>Distribución de activos</h2><div class="line"></div></div>
+      <div class="tbl-wrap" style="margin-bottom:24px;padding:16px 20px;">
+        <div class="dist-bar" id="dist-bar"></div>
+        <div class="dist-legend" id="dist-legend"></div>
+        <table style="margin-top:16px;width:auto;min-width:480px;">
+          <thead><tr>
+            <th style="min-width:160px;">Categoría</th>
+            <th class="r" style="min-width:130px;">Monto ARS</th>
+            <th class="r" style="min-width:130px;">Equivalente USD</th>
+            <th class="r" style="min-width:90px;">% Cartera</th>
+          </tr></thead>
+          <tbody id="dist-tbody"></tbody>
+        </table>
+      </div>
+      <div class="section-title"><h2>Posiciones abiertas — Renta Variable</h2><div class="line"></div></div>
+      <div class="tbl-wrap">
+        <div class="tbl-scroll"><table class="tbl-bordered" style="table-layout:fixed;width:100%;">
+          <colgroup>
+            <col style="width:70px;">   <!-- Ticker -->
+            <col style="width:120px;">  <!-- Nombre -->
+            <col style="width:80px;">   <!-- Broker -->
+            <col style="width:100px;">  <!-- Inv. ARS -->
+            <col style="width:100px;">  <!-- Inv. USD -->
+            <col style="width:100px;">  <!-- Actual ARS -->
+            <col style="width:100px;">  <!-- Actual USD -->
+            <col style="width:100px;">  <!-- Gcia. ARS -->
+            <col style="width:100px;">  <!-- Gcia. USD -->
+            <col style="width:70px;">   <!-- Rent. % -->
+            <col style="width:70px;">   <!-- % Cartera -->
+          </colgroup>
+          <thead><tr>
+            <th class="l">Ticker</th><th class="l">Nombre</th><th class="l">Broker</th>
+            <th>Inv. ARS</th><th>Inv. USD</th>
+            <th>Actual ARS</th><th>Actual USD</th>
+            <th>Gcia. ARS</th><th>Gcia. USD</th>
+            <th>Rent. %</th><th>% Cartera</th>
+          </tr></thead>
+          <tbody id="pos-tbody"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- RENTA VARIABLE -->
+    <div class="page" id="page-rv">
+      <div id="dolar-bar-rv" class="dolar-bar"></div>
+      <div id="cotiz-status-bar" style="display:none;align-items:center;gap:10px;margin-bottom:16px;padding:10px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);font-size:12px;color:var(--text2);">
+        <span class="spin" id="cotiz-spin"></span>
+        <span id="cotiz-status-msg">Actualizando cotizaciones...</span>
+        <span id="cotiz-last-update" style="margin-left:auto;color:var(--text3);"></span>
+      </div>
+      <div class="kpi-grid" id="kpi-rv"></div>
+      <div class="section-title"><h2>Operaciones abiertas</h2><div class="line"></div><span style="font-size:12px;color:var(--text3);" id="cnt-abiertas"></span></div>
+      <div class="tbl-wrap" style="margin-bottom:24px;">
+        <div class="tbl-scroll"><table class="tbl-bordered" style="table-layout:fixed;min-width:1400px;">
+          <colgroup>
+            <col style="width:82px;">   <!-- Fecha -->
+            <col style="width:60px;">   <!-- Ticker -->
+            <col style="width:110px;">  <!-- Nombre -->
+            <col style="width:90px;">   <!-- Sector -->
+            <col style="width:70px;">   <!-- Broker -->
+            <col style="width:60px;">   <!-- Cedears -->
+            <col style="width:48px;">   <!-- Ratio -->
+            <col style="width:90px;">   <!-- Entrada ARS -->
+            <col style="width:90px;">   <!-- Entrada USD -->
+            <col style="width:90px;">   <!-- Cotiz. ARS -->
+            <col style="width:90px;">   <!-- Cotiz. USD -->
+            <col style="width:80px;">   <!-- SL USD -->
+            <col style="width:80px;">   <!-- TP1 USD -->
+            <col style="width:80px;">   <!-- TP2 USD -->
+            <col style="width:90px;">   <!-- Inv. ARS -->
+            <col style="width:90px;">   <!-- Inv. USD -->
+            <col style="width:90px;">   <!-- Actual ARS -->
+            <col style="width:90px;">   <!-- Actual USD -->
+            <col style="width:90px;">   <!-- Gcia. ARS -->
+            <col style="width:60px;">   <!-- Rent. % -->
+            <col style="width:90px;">   <!-- Gcia. USD -->
+            <col style="width:72px;">   <!-- Rent. USD% -->
+            <col style="width:80px;">   <!-- CCL Impl. -->
+            <col style="width:44px;">   <!-- W/L -->
+            <col style="width:44px;">   <!-- Días -->
+            <col style="width:64px;">   <!-- Acciones -->
+          </colgroup>
+          <thead><tr>
+            <th class="l">Fecha</th><th class="l">Ticker</th><th class="l">Nombre</th><th class="l">Sector</th><th class="l">Broker</th>
+            <th>Cedears</th><th>Ratio</th>
+            <th>Entrada ARS</th><th>Entrada USD</th>
+            <th>Cotiz. ARS</th><th>Cotiz. USD</th>
+            <th>SL USD</th><th>TP1 USD</th><th>TP2 USD</th>
+            <th>Inv. ARS</th><th>Inv. USD</th><th>Actual ARS</th>
+            <th>Actual USD</th>
+            <th>Gcia. ARS</th><th>Rent. %</th>
+            <th>Gcia. USD</th><th>Rent. USD%</th>
+            <th>CCL Impl.</th><th>W/L</th><th>Días</th><th></th>
+          </tr></thead>
+          <tbody id="tbody-abiertas"></tbody>
+        </table></div>
+      </div>
+      <div class="section-title"><h2>Operaciones cerradas</h2><div class="line"></div><span style="font-size:12px;color:var(--text3);" id="cnt-cerradas"></span></div>
+      <div class="tbl-wrap">
+        <div class="tbl-scroll"><table class="tbl-bordered" style="table-layout:fixed;min-width:960px;">
+          <colgroup>
+            <col style="width:82px;">  <!-- Apertura -->
+            <col style="width:82px;">  <!-- Cierre -->
+            <col style="width:60px;">  <!-- Ticker -->
+            <col style="width:110px;"> <!-- Nombre -->
+            <col style="width:70px;">  <!-- Broker -->
+            <col style="width:90px;">  <!-- Entrada ARS -->
+            <col style="width:90px;">  <!-- Salida ARS -->
+            <col style="width:90px;">  <!-- Inv. ARS -->
+            <col style="width:90px;">  <!-- Gcia. ARS -->
+            <col style="width:60px;">  <!-- Rent. % -->
+            <col style="width:90px;">  <!-- Entrada USD -->
+            <col style="width:90px;">  <!-- Salida USD -->
+            <col style="width:90px;">  <!-- Gcia. USD -->
+            <col style="width:72px;">  <!-- Rent. USD% -->
+            <col style="width:48px;">  <!-- Días -->
+            <col style="width:44px;">  <!-- W/L -->
+            <col style="width:64px;">  <!-- Acciones -->
+          </colgroup>
+          <thead><tr>
+            <th class="l">Apertura</th><th class="l">Cierre</th><th class="l">Ticker</th><th class="l">Nombre</th><th class="l">Broker</th>
+            <th>Entrada ARS</th><th>Salida ARS</th>
+            <th>Inv. ARS</th><th>Gcia. ARS</th><th>Rent. %</th>
+            <th>Entrada USD</th><th>Salida USD</th>
+            <th>Gcia. USD</th><th>Rent. USD%</th>
+            <th>Días</th><th>W/L</th><th></th>
+          </tr></thead>
+          <tbody id="tbody-cerradas"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- RENTA FIJA -->
+    <div class="page" id="page-rf">
+      <div class="kpi-grid" id="kpi-rf"></div>
+      <div class="tbl-wrap">
+        <div class="tbl-head">
+          <h2 style="font-size:15px;font-weight:600;">Posiciones — Renta Fija</h2>
+          <button class="btn btn-primary btn-sm" id="btn-new-rf"><i class="ti ti-plus"></i> Nueva posición</button>
+        </div>
+        <div class="tbl-scroll"><table>
+          <thead><tr>
+            <th>Fecha</th><th>Ticker</th><th>Instrumento</th><th>Tipo</th><th>Moneda</th><th>Broker</th>
+            <th class="r">Nominales</th><th class="r">Precio compra</th><th class="r">Precio actual</th>
+            <th class="r">Inv. ARS</th><th class="r">Valor actual ARS</th>
+            <th class="r">Gcia. ARS</th><th class="r">Rent. %</th>
+            <th class="r">Vto.</th><th class="r">TIR %</th><th></th>
+          </tr></thead>
+          <tbody id="tbody-rf"></tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- LIQUIDEZ -->
+    <div class="page" id="page-liquidez">
+      <div class="liq-grid">
+        <div class="liq-card">
+          <h3><i class="ti ti-currency-dollar-australian" style="font-size:16px;color:var(--green);"></i> Liquidez en pesos (ARS)</h3>
+          <div class="form-group">
+            <label class="fl">Monto disponible en ARS</label>
+            <input type="number" id="liq-ars" step="1" placeholder="0">
+          </div>
+          <div style="margin-top:12px;">
+            <label class="fl">Detalle / Descripción</label>
+            <input type="text" id="liq-ars-nota" placeholder="ej: Caja ahorro Banco X, Cta. comitente..." style="margin-top:5px;">
+          </div>
+        </div>
+        <div class="liq-card">
+          <h3><i class="ti ti-currency-dollar" style="font-size:16px;color:var(--blue);"></i> Liquidez en dólares (USD)</h3>
+          <div class="form-group">
+            <label class="fl">Monto disponible en USD</label>
+            <input type="number" id="liq-usd" step="0.01" placeholder="0">
+          </div>
+          <div style="margin-top:12px;">
+            <label class="fl">Detalle / Descripción</label>
+            <input type="text" id="liq-usd-nota" placeholder="ej: Cuenta ALYC, MEP acreditado..." style="margin-top:5px;">
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px;max-width:680px;display:flex;gap:10px;">
+        <button class="btn btn-primary" id="btn-save-liq"><i class="ti ti-device-floppy"></i> Guardar</button>
+        <p id="liq-msg" style="font-size:12px;color:var(--green);display:none;align-self:center;">Guardado ✓</p>
+      </div>
+      <div class="liq-total" id="liq-total-block"></div>
+    </div>
+
+    <!-- DEPOSITOS -->
+    <div class="page" id="page-depositos">
+      <div class="tbl-wrap">
+        <div class="tbl-head">
+          <h2 style="font-size:15px;font-weight:600;">Depósitos y retiros</h2>
+          <button class="btn btn-primary btn-sm" id="btn-add-dep"><i class="ti ti-plus"></i> Agregar</button>
+        </div>
+        <table>
+          <thead><tr><th>Fecha</th><th class="r">Monto ARS</th><th class="r">Monto USD</th><th class="r">CCL</th><th></th></tr></thead>
+          <tbody id="tbody-dep"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CONFIG -->
+    <div class="page" id="page-config">
+      <div class="tbl-wrap" style="max-width:560px;">
+        <div class="tbl-head"><h2 style="font-size:15px;font-weight:600;">API de cotizaciones — Twelve Data</h2></div>
+        <div style="padding:20px;display:flex;flex-direction:column;gap:14px;">
+          <div style="background:var(--blue-bg);border:1px solid rgba(59,130,246,0.2);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--text2);display:flex;gap:8px;">
+            <i class="ti ti-info-circle" style="font-size:15px;color:var(--blue);flex-shrink:0;margin-top:1px;"></i>
+            <div>Twelve Data provee cotizaciones en tiempo real para NYSE, NASDAQ y BCBA. Plan gratuito: 800 llamadas/día. Registrate en <strong>twelvedata.com</strong> para obtener tu API key.</div>
+          </div>
+          <div class="form-group">
+            <label class="fl">API Key de Twelve Data</label>
+            <div style="display:flex;gap:8px;">
+              <input type="password" id="cfg-apikey" placeholder="Ingresá tu API key" style="flex:1;">
+              <button class="btn btn-ghost btn-sm" id="btn-toggle-key" title="Mostrar/ocultar"><i class="ti ti-eye"></i></button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <button class="btn btn-primary btn-sm" id="btn-save-apikey"><i class="ti ti-device-floppy"></i> Guardar API key</button>
+            <button class="btn btn-ghost btn-sm" id="btn-test-apikey"><i class="ti ti-plug"></i> Probar conexión</button>
+            <p id="apikey-msg" style="font-size:12px;display:none;"></p>
+          </div>
+        </div>
+      </div>
+      <div style="height:16px;"></div>
+      <div class="tbl-wrap" style="max-width:560px;">
+        <div class="tbl-head">
+          <h2 style="font-size:15px;font-weight:600;">Tipos de cambio</h2>
+          <button class="btn btn-ghost btn-sm" id="btn-refresh-tc"><i class="ti ti-refresh"></i> Actualizar ahora</button>
+        </div>
+        <div style="padding:20px;display:flex;flex-direction:column;gap:16px;">
+          <div style="background:var(--blue-bg);border:1px solid rgba(59,130,246,0.2);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--text2);display:flex;gap:8px;">
+            <i class="ti ti-info-circle" style="font-size:15px;color:var(--blue);flex-shrink:0;margin-top:1px;"></i>
+            <div>El CCL y el Oficial se actualizan automáticamente desde <strong>dolarapi.com</strong> (API pública argentina, sin key). El CCL corresponde al "contado con liquidación". Podés forzar una actualización con el botón o ingresar valores manuales como respaldo.</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div class="form-group">
+              <label class="fl">Dólar Oficial (ARS) <span id="ofic-status"></span></label>
+              <input type="number" id="cfg-ofic" step="0.01">
+            </div>
+            <div class="form-group">
+              <label class="fl">CCL (ARS) <span id="ccl-status"></span></label>
+              <input type="number" id="cfg-ccl" step="0.01">
+            </div>
+            <div class="form-group">
+              <label class="fl">Brecha CCL / Oficial</label>
+              <input type="text" id="cfg-brecha" class="input-auto" readonly>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;">
+            <button class="btn btn-primary" id="btn-save-cfg"><i class="ti ti-device-floppy"></i> Guardar valores manuales</button>
+            <p id="cfg-msg" style="font-size:12px;color:var(--green);display:none;">Guardado ✓</p>
+          </div>
+          <p style="font-size:11px;color:var(--text3);">Última actualización automática: <span id="tc-last-update">—</span></p>
+        </div>
+      </div>
+      <div style="height:16px;"></div>
+      <div class="tbl-wrap" style="max-width:560px;">
+        <div class="tbl-head"><h2 style="font-size:15px;font-weight:600;">Datos</h2></div>
+        <div style="padding:20px;display:flex;flex-direction:column;gap:10px;">
+          <button class="btn btn-ghost btn-sm" id="btn-export"><i class="ti ti-download"></i> Exportar JSON</button>
+          <label class="btn btn-ghost btn-sm" style="cursor:pointer;"><i class="ti ti-upload"></i> Importar JSON<input type="file" accept=".json" id="inp-import" style="display:none;"></label>
+          <button class="btn btn-danger btn-sm" id="btn-clear"><i class="ti ti-trash"></i> Borrar todos los datos</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<!-- MODAL RV -->
+<div class="overlay" id="modal-rv" style="display:none;">
+<div class="modal">
+  <div class="modal-head"><h2 id="modal-rv-title">Nueva operación</h2><button class="btn btn-ghost btn-icon" id="btn-close-modal"><i class="ti ti-x"></i></button></div>
+  <div class="modal-body">
+    <div class="edit-hint"><i class="ti ti-sparkles" style="font-size:14px;color:var(--blue);"></i> Campos con borde punteado se calculan automáticamente. El ratio se completa desde tabla BYMA al ingresar el ticker.</div>
+    <div class="form-grid">
+      <div class="form-group"><label class="fl">Fecha apertura <span class="req">*</span></label><input type="date" id="f-fecha-ap"></div>
+      <div class="form-group"><label class="fl">Estado</label><select id="f-estado"><option value="ABIERTA">ABIERTA</option><option value="CERRADA">CERRADA</option></select></div>
+      <div class="form-group"><label class="fl">Fecha cierre</label><input type="date" id="f-fecha-ci"></div>
+      <div class="form-group"><label class="fl">Ticker ARG <span class="req">*</span></label><input type="text" id="f-ticker-arg" placeholder="ej: MSFT" style="text-transform:uppercase;"></div>
+      <div class="form-group"><label class="fl">Nombre <i class="ti ti-sparkles" style="font-size:11px;color:var(--blue);"></i></label><input type="text" id="f-nombre" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Industria <i class="ti ti-sparkles" style="font-size:11px;color:var(--blue);"></i></label><input type="text" id="f-industria" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Broker / Cuenta <span class="req">*</span></label>
+        <select id="f-broker">
+          <option value="">— Seleccionar —</option>
+          <option value="BULL">BULL Market</option>
+          <option value="IOL">Invertir Online (IOL)</option>
+          <option value="PPB">PPI (Portfolio Personal)</option>
+          <option value="BIND">Bind Inversiones</option>
+          <option value="BALANZ">Balanz</option>
+          <option value="COCOS">Cocos Capital</option>
+          <option value="OTRO">Otro</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="fl">Broker personalizado</label><input type="text" id="f-broker-custom" placeholder="Solo si elegiste Otro"></div>
+      <div class="form-group"><label class="fl">Cantidad Cedears <span class="req">*</span></label><input type="number" id="f-cedears" min="1"></div>
+      <div class="form-group"><label class="fl">Ratio (Cedears/Share) <i class="ti ti-sparkles" style="font-size:11px;color:var(--blue);"></i></label><input type="number" id="f-ratio" step="0.0001" placeholder="Auto desde BYMA"></div>
+      <div class="form-group"><label class="fl">Shares <i class="ti ti-sparkles" style="font-size:11px;color:var(--blue);"></i></label><input type="text" id="f-shares" class="input-auto" readonly></div>
+      <div class="section-sep">Precios de entrada</div>
+      <div class="form-group"><label class="fl">Precio entrada ARS <span class="req">*</span></label><input type="number" id="f-entrada-ars" step="0.01"></div>
+      <div class="form-group"><label class="fl">Precio entrada USD <span class="req">*</span></label><input type="number" id="f-entrada-usd" step="0.01"></div>
+      <div class="section-sep">Niveles de gestión (en USD)</div>
+      <div class="form-group"><label class="fl">Stop Loss USD</label><input type="number" id="f-sl" step="0.0001" placeholder="precio/acción en USD"></div>
+      <div class="form-group"><label class="fl">Take Profit 1 USD</label><input type="number" id="f-tp1" step="0.0001" placeholder="precio/acción en USD"></div>
+      <div class="form-group"><label class="fl">Take Profit 2 USD</label><input type="number" id="f-tp2" step="0.0001" placeholder="precio/acción en USD"></div>
+      <div class="section-sep">Cotización actual (solo abiertas)</div>
+      <div class="form-group"><label class="fl">Cotización ARS</label><input type="number" id="f-cotiz-ars" step="0.01"></div>
+      <div class="form-group"><label class="fl">Cotización USD</label><input type="number" id="f-cotiz-usd" step="0.01"></div>
+      <div class="section-sep">Precio de salida (solo cerradas)</div>
+      <div class="form-group"><label class="fl">Salida ARS</label><input type="number" id="f-salida-ars" step="0.01"></div>
+      <div class="form-group"><label class="fl">Salida USD</label><input type="number" id="f-salida-usd" step="0.01"></div>
+      <div class="section-sep">Calculados automáticamente</div>
+      <div class="form-group"><label class="fl">Inversión ARS</label><input type="text" id="f-inv-ars" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Inversión USD</label><input type="text" id="f-inv-usd" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Valor actual / Salida ARS</label><input type="text" id="f-actual-ars" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Valor actual / Salida USD</label><input type="text" id="f-actual-usd" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Ganancia ARS</label><input type="text" id="f-gcia-ars" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Rentabilidad ARS %</label><input type="text" id="f-rent-ars" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Ganancia USD</label><input type="text" id="f-gcia-usd" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Rentabilidad USD %</label><input type="text" id="f-rent-usd" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">CCL implícito</label><input type="text" id="f-ccl-impl" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">W / L</label><input type="text" id="f-wl" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Días</label><input type="text" id="f-dias" class="input-auto" readonly></div>
+    </div>
+  </div>
+  <div class="modal-foot">
+    <button class="btn btn-ghost" id="btn-cancel-rv">Cancelar</button>
+    <button class="btn btn-primary" id="btn-save-rv"><i class="ti ti-device-floppy"></i> Guardar</button>
+  </div>
+</div>
+</div>
+
+<!-- MODAL RF -->
+<div class="overlay" id="modal-rf" style="display:none;">
+<div class="modal" style="max-width:580px;">
+  <div class="modal-head"><h2 id="modal-rf-title">Nueva posición RF</h2><button class="btn btn-ghost btn-icon" id="btn-close-rf"><i class="ti ti-x"></i></button></div>
+  <div class="modal-body">
+    <div class="form-grid">
+      <div class="form-group"><label class="fl">Fecha compra <span class="req">*</span></label><input type="date" id="rf-fecha"></div>
+      <div class="form-group"><label class="fl">Ticker / Especie <span class="req">*</span></label><input type="text" id="rf-ticker" placeholder="ej: AE38, AL30, IRCPO" style="text-transform:uppercase;"></div>
+      <div class="form-group full"><label class="fl">Nombre / Instrumento <span class="req">*</span></label><input type="text" id="rf-nombre" placeholder="ej: Bono soberano AR 2038"></div>
+      <div class="form-group"><label class="fl">Tipo</label><select id="rf-tipo"><option>Bono soberano</option><option>Bono provincial</option><option>ON (Obligación Negociable)</option><option>Letra</option><option>Bono corporativo</option><option>FCI RF</option><option>Otro</option></select></div>
+      <div class="form-group"><label class="fl">Moneda</label><select id="rf-moneda"><option value="USD">USD (dólar)</option><option value="ARS">ARS (pesos)</option><option value="USD-link">USD-link</option></select></div>
+      <div class="form-group"><label class="fl">Broker / Cuenta</label>
+        <select id="rf-broker"><option value="">— Seleccionar —</option><option value="BULL">BULL Market</option><option value="IOL">Invertir Online (IOL)</option><option value="PPB">PPI (Portfolio Personal)</option><option value="BIND">Bind Inversiones</option><option value="BALANZ">Balanz</option><option value="COCOS">Cocos Capital</option><option value="OTRO">Otro</option></select>
+      </div>
+      <div class="form-group"><label class="fl">Nominales / Cantidad <span class="req">*</span></label><input type="number" id="rf-nominales" step="1" min="1"></div>
+      <div class="form-group"><label class="fl">Precio compra (por nominal)</label><input type="number" id="rf-precio-compra" step="0.0001"></div>
+      <div class="form-group"><label class="fl">Precio actual (por nominal)</label><input type="number" id="rf-precio-actual" step="0.0001"></div>
+      <div class="form-group"><label class="fl">Inv. ARS <i class="ti ti-sparkles" style="font-size:11px;color:var(--blue);"></i></label><input type="text" id="rf-inv-ars" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Valor actual ARS <i class="ti ti-sparkles" style="font-size:11px;color:var(--blue);"></i></label><input type="text" id="rf-act-ars" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Ganancia ARS <i class="ti ti-sparkles" style="font-size:11px;color:var(--blue);"></i></label><input type="text" id="rf-gcia-ars" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Rentabilidad % <i class="ti ti-sparkles" style="font-size:11px;color:var(--blue);"></i></label><input type="text" id="rf-rent" class="input-auto" readonly></div>
+      <div class="form-group"><label class="fl">Fecha vencimiento</label><input type="date" id="rf-vto"></div>
+      <div class="form-group"><label class="fl">TIR % (informativo)</label><input type="number" id="rf-tir" step="0.01" placeholder="ej: 8.5"></div>
+      <div class="form-group full"><label class="fl">Notas</label><textarea id="rf-notas" rows="2" placeholder="Cupones, condiciones especiales, etc."></textarea></div>
+    </div>
+  </div>
+  <div class="modal-foot">
+    <button class="btn btn-ghost" id="btn-cancel-rf">Cancelar</button>
+    <button class="btn btn-primary" id="btn-save-rf"><i class="ti ti-device-floppy"></i> Guardar</button>
+  </div>
+</div>
+</div>
+
+<!-- MODAL DEP -->
+<div class="overlay" id="modal-dep" style="display:none;">
+<div class="modal" style="max-width:400px;">
+  <div class="modal-head"><h2>Nuevo depósito / retiro</h2><button class="btn btn-ghost btn-icon" id="btn-close-dep"><i class="ti ti-x"></i></button></div>
+  <div class="modal-body">
+    <div class="form-grid">
+      <div class="form-group full"><label class="fl">Fecha <span class="req">*</span></label><input type="date" id="d-fecha"></div>
+      <div class="form-group full"><label class="fl">Monto ARS <span class="req">*</span> <small style="color:var(--text3);">(negativo = retiro)</small></label><input type="number" id="d-ars" step="1"></div>
+      <div class="form-group"><label class="fl">CCL al momento</label><input type="number" id="d-ccl" step="0.01"></div>
+      <div class="form-group"><label class="fl">Monto USD <i class="ti ti-sparkles" style="font-size:11px;color:var(--blue);"></i></label><input type="text" id="d-usd" class="input-auto" readonly></div>
+    </div>
+  </div>
+  <div class="modal-foot">
+    <button class="btn btn-ghost" id="btn-cancel-dep">Cancelar</button>
+    <button class="btn btn-primary" id="btn-save-dep"><i class="ti ti-device-floppy"></i> Guardar</button>
+  </div>
+</div>
+</div>
+
+<script>
+// ===== RATIOS BYMA =====
+const RATIOS={"AABA":3,"AAL":2,"AAP":14,"AAPL":20,"ABBV":10,"ABEV":0.3333,"ABT":4,"ACN":75,"ADBE":44,"ADI":15,"ADP":6,"ADS":22,"AEG":1,"AEM":6,"AGRO":1,"AI":5,"AIG":5,"AMD":10,"AMGN":30,"AMX":1,"AMZN":144,"ANF":1,"ASTS":15,"ARCO":0.5,"ARM":27,"ASML":146,"ASR":20,"AVGO":39,"AVY":18,"AXIA":0.25,"AXP":15,"AZN":2,"B":2,"BA":24,"BABA":9,"BA.C":4,"BAK":2,"BB":3,"BBD":1,"BBVA":1,"BCS":1,"BG":5,"BHP":2,"BIDU":11,"BIIB":13,"BIOX":1,"BNY":2,"BKNG":700,"BKR":7,"BMNR":8,"BMY":3,"BP":5,"BRFS":0.3333,"BRKB":22,"BSBR":1,"BX":30,"C":3,"CAAP":0.25,"CAH":3,"CAR":26,"CAT":20,"CBD":1,"CCL":3,"CDE":1,"CEG":45,"CL":3,"CLS":20,"COIN":27,"COST":48,"CRM":18,"CRWV":27,"CSCO":5,"CVS":15,"CVX":16,"CX":1,"DAL":8,"DD":5,"DE":40,"DECK":25,"DEO":6,"DESP":1,"DHR":54,"DISN":12,"DOCU":22,"DOW":6,"E":4,"EA":14,"EBAY":2,"EBR":0.25,"ECL":56,"EFX":16,"ELP":0.3333,"ELPC":0.3333,"EQNR":6,"ERIC":2,"EMBJ":1,"ETSY":16,"FCX":3,"FDX":10,"FMCC":1,"FMX":6,"FNMA":1,"FSLR":18,"GE":8,"GFI":1,"GGB":0.25,"GILD":4,"GLOB":18,"GLW":4,"GM":6,"GOOGL":58,"GPRK":1,"GRMN":3,"GS":13,"GSK":4,"GT":2,"HAL":2,"HD":32,"HDB":2,"HL":1,"HMC":1,"HMY":1,"HOOD":29,"HOG":3,"HON":8,"HPQ":1,"HSBC":2,"HSY":21,"HWM":1,"HUT":5,"IBM":15,"IBN":1,"IFF":12,"INFY":1,"ING":3,"INTC":5,"IP":4,"IREN":12,"ISRG":90,"ITUB":1,"JCI":2,"JD":4,"JNJ":15,"JPM":15,"JMIA":1,"KB":2,"KGC":1,"KMB":6,"KO":5,"KOF":2,"LAC":1,"LAR":1,"LLY":56,"LMT":20,"LND":1,"LRCX":56,"LVS":2,"LYG":2,"MA":33,"MCD":24,"MDLZ":15,"MDT":4,"MELI":120,"META":24,"MFG":1,"MMC":16,"MMM":10,"MO":4,"MRK":5,"MRNA":19,"MRVL":14,"MSFT":30,"MSI":20,"MSTR":20,"MUFG":1,"MUX":2,"NEM":3,"NFLX":48,"NGG":2,"NKE":12,"NMR":1,"NOK":1,"NOW":172,"NTES":14,"NU":2,"NUE":16,"NVDA":24,"NVS":4,"NXE":1,"OKLO":28,"ORCL":3,"ORLY":222,"PAAS":3,"PAC":16,"PAGS":3,"PATH":2,"PBI":1,"PBR":1,"PCAR":3,"PDD":25,"PEP":18,"PFE":4,"PG":15,"PHG":5,"PINS":7,"PLTR":3,"PM":18,"PSX":6,"PYPL":8,"QCOM":11,"RACE":83,"RGTI":2,"RIO":8,"RIOT":3,"RKLB":12,"ROKU":13,"ROST":4,"RTX":5,"SAN":0.25,"SAP":6,"SATL":1,"SBS":0.5,"SBUX":12,"SCCO":2,"SCHW":13,"SE":32,"SHEL":2,"SHOP":107,"SID":0.125,"SLB":3,"SNA":6,"SNAP":1,"SNDK":170,"SNOW":30,"SONY":8,"SPCE":0.5,"SPGI":45,"SPOT":28,"STLA":5,"STNE":3,"SUZ":1,"SWKS":21,"SYY":8,"T":3,"TCOM":2,"TEAM":47,"TEF":8,"TEM":12,"TGT":24,"TJX":22,"TM":15,"TMO":22,"TMUS":33,"TRIP":2,"TRV":6,"TS":1,"TSLA":15,"TSM":9,"TTE":3,"TV":3,"TWLO":36,"TX":4,"TXN":5,"UL":3,"UNH":33,"UNP":20,"USB":5,"V":18,"VALE":2,"VIST":3,"VIV":1,"VOD":1,"VRSN":6,"VRTX":101,"VST":26,"VZ":4,"WBA":3,"WFC":5,"WMT":18,"X":3,"XLB":18,"XLC":19,"XLI":28,"XLK":46,"XLP":16,"XLRE":9,"XLV":29,"XLY":43,"XOM":10,"XP":4,"XPEV":4,"XRX":1,"XYZ":20,"ZM":47,"ACWI":26,"COPX":14,"ESGU":30,"GDX":10,"IEMG":12,"EFA":18,"ILF":6,"IVV":692,"IWDA":24,"SPHQ":14,"USO":15,"SPY":60,"QQQ":20,"IWM":10,"EEM":5,"XLF":2,"XLE":2,"DIA":20,"EWZ":2,"ARKK":10,"SH":8,"URA":5,"GLD":50,"ETHA":5,"FXI":5,"IBB":27,"IBIT":10,"IEUR":11,"IJH":12,"IVE":40,"IVW":20,"EWJ":14,"PSQ":8,"SLV":6,"VEA":10,"VIG":39,"LOMA":5,"CEPU":10,"YPFD":1,"SUPV":5,"CRES":10,"PAMP":25,"IRSA":10,"TGSU2":5,"TECO2":5,"GGAL":10,"EDN":20,"BMA":10,"BBAR":3,"AUSO":1,"FERR":1,"COME":1};
+const SECTORES={"AAPL":"Technology","MSFT":"Technology","AMZN":"Consumer Cyclical","GOOGL":"Communication","META":"Communication","NVDA":"Technology","TSLA":"Consumer Cyclical","JPM":"Financials","V":"Financials","MA":"Financials","HD":"Consumer Cyclical","COST":"Consumer Defensive","CVX":"Energy","XOM":"Energy","LLY":"Healthcare","ABBV":"Healthcare","MRK":"Healthcare","JNJ":"Healthcare","PG":"Consumer Defensive","KO":"Consumer Defensive","PEP":"Consumer Defensive","WMT":"Consumer Defensive","NFLX":"Communication","ADBE":"Technology","ORCL":"Technology","CRM":"Technology","AMD":"Technology","INTC":"Technology","QCOM":"Technology","TXN":"Technology","IBM":"Technology","CSCO":"Technology","GLW":"Technology","MDLZ":"Consumer Defensive","LMT":"Industrials","GE":"Industrials","BA":"Industrials","CAT":"Industrials","GS":"Financials","WFC":"Financials","MELI":"Consumer Cyclical","LOMA":"Basic Materials","GGAL":"Financials","BMA":"Financials","YPFD":"Energy","CEPU":"Utilities","PAMP":"Utilities","CRES":"Real Estate","IRSA":"Real Estate","SLV":"ETF","GLD":"ETF","SPY":"ETF","QQQ":"ETF","IWM":"ETF","EEM":"ETF","PAAS":"Basic Materials","NEM":"Basic Materials","FCX":"Basic Materials","COIN":"Financials","SHOP":"Technology","ARKK":"ETF","GDX":"ETF","SH":"ETF","PSQ":"ETF","PYPL":"Financials","SPOT":"Communication","ZM":"Communication"};
+
+const DB_KEY='cartera_v3';
+let state=load();
+let editId=null,editRfId=null;
+
+function load(){try{return JSON.parse(localStorage.getItem(DB_KEY))||fresh();}catch{return fresh();}}
+function fresh(){return{ops:[],rf:[],deps:[],cfg:{ccl:1471.03,ofic:1458.79,lastUpdate:null,lastCotizUpdate:null,apikey:''},liq:{ars:0,usd:0,ars_nota:'',usd_nota:''}};}
+function save(){localStorage.setItem(DB_KEY,JSON.stringify(state));}
+
+// Formatters
+function ars(n){if(n==null||isNaN(n))return'-';return'$'+Number(n).toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:0});}
+function usd(n){if(n==null||isNaN(n))return'-';return'U$S '+Number(n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function pct(n){if(n==null||isNaN(n))return'-';const v=Number(n)*100;return(v>=0?'+':'')+v.toFixed(2)+'%';}
+function colorNum(n){return n>0?'pos':n<0?'neg':'';}
+function fmtDate(s){
+  if(!s&&s!==0) return '-';
+  const d=parseDate(s);
+  if(!d) return '-';
+  return d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'});
+}
+function parseDate(s){
+  // Acepta string ISO "YYYY-MM-DD" o número serial de Excel (días desde 1900-01-00)
+  if(!s&&s!==0) return null;
+  if(typeof s==='number'||(/^\d{5}$/.test(String(s)))){
+    // Serial Excel: 1 = 1900-01-01, con el bug histórico del año bisiesto 1900
+    const serial=+s;
+    const utc=new Date(Date.UTC(1900,0,1)+(serial-2)*86400000);
+    return utc;
+  }
+  // String ISO
+  const d=new Date(String(s).slice(0,10)+'T00:00:00');
+  return isNaN(d)?null:d;
+}
+function toISODate(s){
+  // Convierte serial de Excel o string a "YYYY-MM-DD" para input type=date
+  if(!s&&s!==0) return '';
+  const d=parseDate(s);
+  if(!d) return '';
+  return d.toISOString().slice(0,10);
+}
+function daysBetween(a,b){
+  // Replica DATEDIF(fecha_ap, IF(ISBLANK(fecha_ci), TODAY(), fecha_ci), "D")
+  const d1=parseDate(a);
+  if(!d1) return '-';
+  const todayStr=new Date().toISOString().slice(0,10);
+  const d2=b?parseDate(b):new Date(todayStr+'T00:00:00');
+  if(!d2) return '-';
+  return Math.round((d2-d1)/86400000);
+}
+function genId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+
+const CCL_TICKERS = [
+  {bcba:'AAPL.BA', nyse:'AAPL', ratio:20},
+  {bcba:'TSLA.BA', nyse:'TSLA', ratio:15},
+  {bcba:'GGAL.BA', nyse:'GGAL', ratio:10},
+  {bcba:'MELI.BA', nyse:'MELI', ratio:120},
+  {bcba:'AMZN.BA', nyse:'AMZN', ratio:144},
+];
+// Replica la lógica de la planilla:
+// - Oficial: GOOGLEFINANCE("USDARS") → via Yahoo Finance USDARS=X
+// - CCL promedio: promedio de (precio BCBA * ratio / precio NYSE) para 5 tickers
+//   Tickers: AAPL×20, TSLA×15, GGAL×10, MELI×120, AMZN×144
+// - MEP: precio AL30 ARS / precio AL30D USD (cociente)
+
+// ===== FUENTE DE PRECIOS: Twelve Data =====
+// Plan gratuito soporta: NYSE, NASDAQ, Forex (USD/ARS)
+// BCBA requiere plan Pro → precio ARS se deriva: cotiz_usd × ratio × CCL
+// Símbolo NYSE/NASDAQ: "MSFT", "AAPL", etc.
+// Tipo de cambio:      "USD/ARS"
+
+async function fetchPrice(symbol){
+  const apiKey=state.cfg.apikey;
+  if(!apiKey) return null;
+
+  const isFX=symbol.includes('=X')||symbol.includes('/');
+  const isBA=symbol.toUpperCase().endsWith('.BA');
+
+  // Tickers BCBA no disponibles en plan gratuito → retornar null (se calcula desde USD)
+  if(isBA) return null;
+
+  let url;
+  if(isFX){
+    url=`https://api.twelvedata.com/price?symbol=USD/ARS&apikey=${apiKey}`;
+  } else {
+    url=`https://api.twelvedata.com/price?symbol=${encodeURIComponent(symbol)}&apikey=${apiKey}`;
+  }
+
+  try{
+    const r=await fetch(url,{signal:AbortSignal.timeout(10000)});
+    if(!r.ok) return null;
+    const d=await r.json();
+    if(d.price){
+      const p=parseFloat(d.price);
+      return p>0?p:null;
+    }
+    return null;
+  }catch{return null;}
+}
+
+function setTcStatus(id, ok){
+  const el=document.getElementById(id);
+  if(!el) return;
+  el.innerHTML = ok
+    ? '<i class="ti ti-circle-check" style="color:var(--green);font-size:13px;" title="Actualizado automáticamente"></i>'
+    : '<i class="ti ti-circle-x" style="color:var(--text3);font-size:13px;" title="Valor manual"></i>';
+}
+
+// ===== TIPOS DE CAMBIO: DolarAPI =====
+// API pública argentina, sin autenticación, sin límites.
+// https://dolarapi.com/v1/dolares → array con casa: 'oficial', 'contadoconliqui', etc.
+async function fetchTiposCambio(force=false){
+  const lastUp=state.cfg.lastUpdate;
+  if(!force&&lastUp&&(Date.now()-lastUp)<15*60*1000) return;
+
+  ['ofic-status','ccl-status'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.innerHTML='<span class="spin"></span>';
+  });
+
+  try{
+    const r=await fetch('https://dolarapi.com/v1/dolares',{signal:AbortSignal.timeout(8000)});
+    if(!r.ok) throw new Error('no response');
+    const data=await r.json();
+    const oficial=data.find(d=>d.casa==='oficial');
+    const ccl=data.find(d=>d.casa==='contadoconliqui');
+    let updated=0;
+    if(oficial?.venta){state.cfg.ofic=+parseFloat(oficial.venta).toFixed(2);updated++;setTcStatus('ofic-status',true);}
+    else setTcStatus('ofic-status',false);
+    if(ccl?.venta){state.cfg.ccl=+parseFloat(ccl.venta).toFixed(2);updated++;setTcStatus('ccl-status',true);}
+    else setTcStatus('ccl-status',false);
+    if(updated>0){
+      state.cfg.lastUpdate=Date.now();
+      save();
+      updateTcFields();
+      ['dolar-bar-dash','dolar-bar-rv'].forEach(id=>{if(document.getElementById(id)?.innerHTML)renderDolarBar(id);});
+    }
+    const lu=document.getElementById('tc-last-update');
+    if(lu) lu.textContent=updated>0?new Date().toLocaleString('es-AR'):'Sin datos — usando valores guardados';
+  }catch{
+    setTcStatus('ofic-status',false);setTcStatus('ccl-status',false);
+    const lu=document.getElementById('tc-last-update');
+    if(lu) lu.textContent='Sin conexión — usando valores guardados';
+  }
+}
+
+function updateTcFields(){
+  document.getElementById('cfg-ofic').value=state.cfg.ofic||'';
+  document.getElementById('cfg-ccl').value=state.cfg.ccl||'';
+  const brecha=state.cfg.ccl&&state.cfg.ofic?(((state.cfg.ccl-state.cfg.ofic)/state.cfg.ofic)*100).toFixed(2)+'%':'—';
+  document.getElementById('cfg-brecha').value=brecha;
+  const lu=document.getElementById('tc-last-update');
+  if(lu&&state.cfg.lastUpdate) lu.textContent=new Date(state.cfg.lastUpdate).toLocaleString('es-AR');
+}
+
+// Calcs
+function calcOp(op){
+  const c=op.cedears||0,r=op.ratio||1;
+  op.shares=c>0&&r>0?+(c/r).toFixed(4):null;
+  op.inv_ars=c>0&&op.entrada_ars?+(c*op.entrada_ars):null;
+  op.inv_usd=op.shares&&op.entrada_usd?+(op.shares*op.entrada_usd):null;
+  if(op.estado==='ABIERTA'){
+    op.actual_ars=c>0&&op.cotiz_ars?+(c*op.cotiz_ars):null;
+    op.actual_usd=op.shares&&op.cotiz_usd?+(op.shares*op.cotiz_usd):null;
+    op.gcia_ars=(op.actual_ars!=null&&op.inv_ars!=null)?+(op.actual_ars-op.inv_ars):null;
+    op.gcia_usd=(op.actual_usd!=null&&op.inv_usd!=null)?+(op.actual_usd-op.inv_usd):null;
+    op.rent_ars=(op.gcia_ars!=null&&op.inv_ars)?op.gcia_ars/op.inv_ars:null;
+    op.rent_usd=(op.gcia_usd!=null&&op.inv_usd)?op.gcia_usd/op.inv_usd:null;
+    op.ccl_impl=(op.cotiz_ars&&op.cotiz_usd&&op.cotiz_usd>0)?+(op.cotiz_ars/op.cotiz_usd):null;
+  }else{
+    op.actual_ars=null;op.actual_usd=null;
+    const sv_ars=c>0&&op.salida_ars?+(c*op.salida_ars):null;
+    const sv_usd=op.shares&&op.salida_usd?+(op.shares*op.salida_usd):null;
+    op.gcia_ars=(sv_ars!=null&&op.inv_ars!=null)?+(sv_ars-op.inv_ars):null;
+    op.gcia_usd=(sv_usd!=null&&op.inv_usd!=null)?+(sv_usd-op.inv_usd):null;
+    op.rent_ars=(op.gcia_ars!=null&&op.inv_ars)?op.gcia_ars/op.inv_ars:null;
+    op.rent_usd=(op.gcia_usd!=null&&op.inv_usd)?op.gcia_usd/op.inv_usd:null;
+    op.ccl_impl=(op.entrada_ars&&op.entrada_usd&&op.entrada_usd>0)?+(op.entrada_ars/op.entrada_usd):null;
+  }
+  op.wl=op.gcia_usd!=null?(op.gcia_usd>=0?'W':'L'):op.gcia_ars!=null?(op.gcia_ars>=0?'W':'L'):'-';
+  // Días: si abierta → desde apertura hasta hoy; si cerrada → desde apertura hasta cierre
+  const fechaCierre=(op.estado==='CERRADA'&&op.fecha_ci)?op.fecha_ci:null;
+  op.dias=daysBetween(op.fecha_ap, fechaCierre);
+  return op;
+}
+function calcRf(p){
+  const n=p.nominales||0,pc=p.precio_compra||0,pa=p.precio_actual||0;
+  p.inv_ars=n>0&&pc>0?+(n*pc):null;
+  p.act_ars=n>0&&pa>0?+(n*pa):null;
+  p.gcia_ars=p.act_ars!=null&&p.inv_ars!=null?+(p.act_ars-p.inv_ars):null;
+  p.rent=p.gcia_ars!=null&&p.inv_ars?p.gcia_ars/p.inv_ars:null;
+  return p;
+}
+function recalcAll(){state.ops=state.ops.map(o=>calcOp({...o}));state.rf=state.rf.map(p=>calcRf({...p}));}
+
+function brokerLabel(b){const m={BULL:'Bull Market',IOL:'IOL',PPB:'PPI',BIND:'Bind',BALANZ:'Balanz',COCOS:'Cocos',OTRO:'Otro'};return m[b]||b||'-';}
+
+function buildAlerts(abiertas){
+  const a=[];
+  abiertas.forEach(op=>{
+    if(!op.cotiz_usd) return;
+    const c=op.cotiz_usd;
+    if(op.tp2&&c>=op.tp2) a.push({op,tipo:'TP2',msg:`${usd(c)} ≥ TP2 ${usd(op.tp2)}`,cls:'tp'});
+    else if(op.tp1&&c>=op.tp1) a.push({op,tipo:'TP1',msg:`${usd(c)} ≥ TP1 ${usd(op.tp1)}`,cls:'tp'});
+    else if(op.sl&&c<=op.sl) a.push({op,tipo:'SL',msg:`${usd(c)} ≤ SL ${usd(op.sl)}`,cls:'sl'});
+    else if(op.sl&&op.entrada_usd&&c>op.sl&&(c-op.sl)/op.entrada_usd<0.03) a.push({op,tipo:'⚠ SL cercano',msg:`${usd(c)} — SL ${usd(op.sl)} (${(((c-op.sl)/op.entrada_usd)*100).toFixed(1)}% margen)`,cls:'near'});
+  });
+  return a;
+}
+
+function renderDolarBar(id){
+  const {ccl,ofic}=state.cfg;
+  const brecha=ofic>0?(ccl-ofic)/ofic:0;
+  document.getElementById(id).innerHTML=`
+    <div class="dolar-card">
+      <label>Dólar Oficial</label>
+      <div class="val">${ars(ofic)}</div>
+    </div>
+    <div class="dolar-card">
+      <label>CCL</label>
+      <div class="val">${ars(ccl)}</div>
+    </div>
+    <div class="dolar-card">
+      <label>Brecha CCL / Oficial</label>
+      <div class="val ${brecha>=0?'pos':''}">${(brecha*100).toFixed(1)}%</div>
+      <div class="sub">CCL ${ars(ccl)} vs Oficial ${ars(ofic)}</div>
+    </div>
+  `;
+}
+
+function renderDashboard(){
+  renderDolarBar('dolar-bar-dash');
+  recalcAll();
+  const {ccl}=state.cfg;
+  const liqArs=(state.liq.ars||0)+(state.liq.usd||0)*ccl;
+  const abiertas=state.ops.filter(o=>o.estado==='ABIERTA');
+  const cerradas=state.ops.filter(o=>o.estado==='CERRADA');
+  const rv_inv=abiertas.reduce((s,o)=>s+(o.inv_ars||0),0);
+  const rv_act=abiertas.reduce((s,o)=>s+(o.actual_ars||0),0);
+  const rv_gno_real=rv_act-rv_inv;
+  const rv_greal=cerradas.reduce((s,o)=>s+(o.gcia_ars||0),0);
+  const rf_act=state.rf.reduce((s,p)=>s+(p.act_ars||p.inv_ars||0),0);
+  const total_cart=rv_act+rf_act+liqArs;
+  const gain_total=rv_gno_real+rv_greal;
+  const total_inj=state.deps.reduce((s,d)=>s+(parseFloat(d.ars)||0),0);
+  const rent_total=total_inj>0?gain_total/total_inj:0;
+
+  // Alertas
+  const alerts=buildAlerts(abiertas);
+  document.getElementById('alert-count').textContent=alerts.length;
+  document.getElementById('alert-body').innerHTML=!alerts.length
+    ?`<div class="alert-empty"><i class="ti ti-circle-check" style="color:var(--green);font-size:18px;"></i> Sin alertas activas — todas las posiciones dentro de rango.</div>`
+    :alerts.map(a=>`<div class="alert-row">
+        <span class="alert-ticker">${a.op.ticker_arg}</span>
+        <span class="alert-broker">${brokerLabel(a.op.broker)}</span>
+        <span class="alert-name">${a.op.nombre||''}</span>
+        <span class="alert-detail">
+          <span class="badge ${a.cls}">${a.tipo}</span>
+          <span style="color:var(--text2);font-size:12px;">${a.msg}</span>
+          <span class="${colorNum(a.op.gcia_ars)}">${pct(a.op.rent_ars)}</span>
+        </span>
+      </div>`).join('');
+
+  const rv_inv_usd=abiertas.reduce((s,o)=>s+(o.inv_usd||0),0);
+  const rv_act_usd=abiertas.reduce((s,o)=>s+(o.actual_usd||0),0);
+  const rv_gno_real_usd=rv_act_usd-rv_inv_usd;
+  const rv_greal_usd=cerradas.reduce((s,o)=>s+(o.gcia_usd||0),0);
+  const gain_total_usd=rv_gno_real_usd+rv_greal_usd;
+  const total_cart_usd=ccl>0?total_cart/ccl:null;
+  const total_inj_usd=ccl>0?total_inj/ccl:null;
+  const liqUsd=ccl>0?liqArs/ccl:null;
+
+  document.getElementById('kpi-grid').innerHTML=`
+    <div class="kpi">
+      <label>Total cartera</label>
+      <div class="val neu">${ars(total_cart)}</div>
+      <div class="sub">${usd(total_cart_usd)}</div>
+    </div>
+    <div class="kpi">
+      <label>Ganancia total</label>
+      <div class="val ${colorNum(gain_total)}">${ars(gain_total)}</div>
+      <div class="sub ${colorNum(gain_total_usd)}">${usd(gain_total_usd)}</div>
+    </div>
+    <div class="kpi">
+      <label>Rentabilidad total</label>
+      <div class="val ${colorNum(rent_total)}">${pct(rent_total)}</div>
+      <div class="sub">Sobre capital inyectado</div>
+    </div>
+    <div class="kpi">
+      <label>Capital inyectado</label>
+      <div class="val neu">${ars(total_inj)}</div>
+      <div class="sub">${usd(total_inj_usd)}</div>
+    </div>
+    <div class="kpi">
+      <label>Gcia. no realizada RV</label>
+      <div class="val ${colorNum(rv_gno_real)}">${ars(rv_gno_real)}</div>
+      <div class="sub ${colorNum(rv_gno_real_usd)}">${usd(rv_gno_real_usd)}</div>
+    </div>
+    <div class="kpi">
+      <label>Gcia. realizada RV</label>
+      <div class="val ${colorNum(rv_greal)}">${ars(rv_greal)}</div>
+      <div class="sub ${colorNum(rv_greal_usd)}">${usd(rv_greal_usd)}</div>
+    </div>
+    <div class="kpi">
+      <label>Valor actual RV</label>
+      <div class="val neu">${ars(rv_act)}</div>
+      <div class="sub">${usd(rv_act_usd)}</div>
+    </div>
+    <div class="kpi">
+      <label>Liquidez</label>
+      <div class="val neu">${ars(liqArs)}</div>
+      <div class="sub">${usd(liqUsd)}</div>
+    </div>
+  `;
+
+  const distData=[
+    {cat:'Renta Variable',monto:rv_act,color:'#3b82f6'},
+    {cat:'Renta Fija',monto:rf_act,color:'#a855f7'},
+    {cat:'Liquidez ARS',monto:state.liq.ars||0,color:'#22c55e'},
+    {cat:'Liquidez USD',monto:(state.liq.usd||0)*ccl,color:'#10b981'},
+  ].filter(d=>d.monto>0);
+  const totalDist=distData.reduce((s,d)=>s+d.monto,0)||1;
+  distData.forEach(d=>d.pct=d.monto/totalDist);
+  document.getElementById('dist-bar').innerHTML=distData.map(d=>`<div class="dist-seg" style="width:${(d.pct*100).toFixed(1)}%;background:${d.color};"></div>`).join('');
+  document.getElementById('dist-legend').innerHTML=distData.map(d=>`<div class="dist-item"><div class="dist-dot" style="background:${d.color};"></div>${d.cat} ${(d.pct*100).toFixed(1)}%</div>`).join('');
+  document.getElementById('dist-tbody').innerHTML=
+    distData.map(d=>`<tr>
+      <td>${d.cat}</td>
+      <td class="r">${ars(d.monto)}</td>
+      <td class="r muted">${usd(ccl>0?d.monto/ccl:null)}</td>
+      <td class="r">${(d.pct*100).toFixed(2)}%</td>
+    </tr>`).join('')+
+    `<tr style="font-weight:600;border-top:2px solid var(--border);">
+      <td>Total</td>
+      <td class="r">${ars(totalDist)}</td>
+      <td class="r muted">${usd(ccl>0?totalDist/ccl:null)}</td>
+      <td class="r">100.00%</td>
+    </tr>`;
+
+  const tb=document.getElementById('pos-tbody');
+  if(!abiertas.length){tb.innerHTML=`<tr><td colspan="11"><div class="empty"><i class="ti ti-chart-candle"></i>Sin posiciones abiertas</div></td></tr>`;return;}
+  const tot_inv_ars=abiertas.reduce((s,o)=>s+(o.inv_ars||0),0);
+  const tot_inv_usd=abiertas.reduce((s,o)=>s+(o.inv_usd||0),0);
+  const tot_act_ars=abiertas.reduce((s,o)=>s+(o.actual_ars||0),0);
+  const tot_act_usd=abiertas.reduce((s,o)=>s+(o.actual_usd||0),0);
+  const tot_gcia_ars=abiertas.reduce((s,o)=>s+(o.gcia_ars||0),0);
+  const tot_gcia_usd=abiertas.reduce((s,o)=>s+(o.gcia_usd||0),0);
+  const tot_rent_usd=tot_inv_usd>0?tot_gcia_usd/tot_inv_usd:null;
+  // Forzar recalc para asegurar inv_ars / inv_usd calculados
+  const filas=abiertas.map(o=>calcOp({...o}));
+  tb.innerHTML=filas.map(o=>`<tr>
+    <td class="l" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>${o.ticker_arg}</strong></td>
+    <td class="l" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;">${o.nombre||o.ticker_arg}</td>
+    <td class="l" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><span style="font-size:11px;color:var(--text3);">${brokerLabel(o.broker)}</span></td>
+    <td>${ars(o.inv_ars)}</td>
+    <td>${usd(o.inv_usd)}</td>
+    <td>${ars(o.actual_ars)}</td>
+    <td>${usd(o.actual_usd)}</td>
+    <td class="${colorNum(o.gcia_ars)}">${ars(o.gcia_ars)}</td>
+    <td class="${colorNum(o.gcia_usd)}">${usd(o.gcia_usd)}</td>
+    <td class="${colorNum(o.rent_usd!=null?o.rent_usd:o.rent_ars)}">${pct(o.rent_usd!=null?o.rent_usd:o.rent_ars)}</td>
+    <td>${total_cart>0?((o.actual_ars||0)/total_cart*100).toFixed(1)+'%':'-'}</td>
+  </tr>`).join('')+`
+  <tr style="font-weight:600;border-top:2px solid var(--border);background:var(--bg3);">
+    <td colspan="3" class="l" style="font-size:13px;">Total</td>
+    <td>${ars(tot_inv_ars)}</td>
+    <td>${usd(tot_inv_usd)}</td>
+    <td>${ars(tot_act_ars)}</td>
+    <td>${usd(tot_act_usd)}</td>
+    <td class="${colorNum(tot_gcia_ars)}">${ars(tot_gcia_ars)}</td>
+    <td class="${colorNum(tot_gcia_usd)}">${usd(tot_gcia_usd)}</td>
+    <td class="${colorNum(tot_rent_usd)}">${pct(tot_rent_usd)}</td>
+    <td>100%</td>
+  </tr>`;
+}
+
+function renderRV(){
+  renderDolarBar('dolar-bar-rv');
+  recalcAll();
+  const {ccl}=state.cfg;
+  const abiertas=state.ops.filter(o=>o.estado==='ABIERTA');
+  const cerradas=state.ops.filter(o=>o.estado==='CERRADA');
+  const inv_ab=abiertas.reduce((s,o)=>s+(o.inv_ars||0),0);
+  const act_ab=abiertas.reduce((s,o)=>s+(o.actual_ars||0),0);
+  const gno_real=act_ab-inv_ab,greal=cerradas.reduce((s,o)=>s+(o.gcia_ars||0),0);
+  const wins=cerradas.filter(o=>o.wl==='W').length;
+  const tasa=cerradas.length?wins/cerradas.length:null;
+  const inv_ab_usd=abiertas.reduce((s,o)=>s+(o.inv_usd||0),0);
+  const act_ab_usd=abiertas.reduce((s,o)=>s+(o.actual_usd||0),0);
+  const gno_real_usd=act_ab_usd-inv_ab_usd;
+  const greal_usd=cerradas.reduce((s,o)=>s+(o.gcia_usd||0),0);
+  const total_gcia_usd=gno_real_usd+greal_usd;
+
+  document.getElementById('kpi-rv').innerHTML=`
+    <div class="kpi">
+      <label>Inversión abiertas</label>
+      <div class="val neu">${ars(inv_ab)}</div>
+      <div class="sub">${usd(inv_ab_usd)}</div>
+    </div>
+    <div class="kpi">
+      <label>Valor actual</label>
+      <div class="val neu">${ars(act_ab)}</div>
+      <div class="sub">${usd(act_ab_usd)}</div>
+    </div>
+    <div class="kpi">
+      <label>Gcia. no realizada</label>
+      <div class="val ${colorNum(gno_real)}">${ars(gno_real)}</div>
+      <div class="sub ${colorNum(gno_real_usd)}">${usd(gno_real_usd)} · ${pct(inv_ab_usd>0?gno_real_usd/inv_ab_usd:null)}</div>
+    </div>
+    <div class="kpi">
+      <label>Gcia. realizada</label>
+      <div class="val ${colorNum(greal)}">${ars(greal)}</div>
+      <div class="sub ${colorNum(greal_usd)}">${usd(greal_usd)}</div>
+    </div>
+    <div class="kpi">
+      <label>Ganancia total RV</label>
+      <div class="val ${colorNum(gno_real+greal)}">${ars(gno_real+greal)}</div>
+      <div class="sub ${colorNum(total_gcia_usd)}">${usd(total_gcia_usd)}</div>
+    </div>
+    <div class="kpi">
+      <label>Tasa de acierto</label>
+      <div class="val ${tasa!=null&&tasa>=0.5?'pos':'neg'}">${tasa!=null?(tasa*100).toFixed(0)+'%':'-'}</div>
+      <div class="sub">${wins} ganadas / ${cerradas.length-wins} perdidas</div>
+    </div>
+    <div class="kpi">
+      <label>Posiciones abiertas</label>
+      <div class="val neu">${abiertas.length}</div>
+      <div class="sub">${cerradas.length} operaciones cerradas</div>
+    </div>
+    <div class="kpi">
+      <label>Rent. media USD</label>
+      <div class="val ${colorNum(inv_ab_usd>0?gno_real_usd/inv_ab_usd:null)}">${pct(inv_ab_usd>0?gno_real_usd/inv_ab_usd:null)}</div>
+      <div class="sub">Sobre posiciones abiertas</div>
+    </div>
+  `;
+  document.getElementById('cnt-abiertas').textContent=abiertas.length+' operaciones';
+  document.getElementById('cnt-cerradas').textContent=cerradas.length+' operaciones';
+  const tbA=document.getElementById('tbody-abiertas');
+  tbA.innerHTML=!abiertas.length?`<tr><td colspan="26"><div class="empty"><i class="ti ti-chart-candle"></i>Sin operaciones abiertas</div></td></tr>`:abiertas.map(o=>`<tr>
+    <td class="l">${fmtDate(o.fecha_ap)}</td><td class="l"><strong>${o.ticker_arg}</strong></td>
+    <td class="l">${o.nombre||'-'}</td>
+    <td class="l">${o.industria||'-'}</td>
+    <td class="l"><span style="font-size:11px;">${brokerLabel(o.broker)}</span></td>
+    <td>${o.cedears||'-'}</td><td>${o.ratio||'-'}</td>
+    <td>${ars(o.entrada_ars)}</td><td>${usd(o.entrada_usd)}</td>
+    <td>${ars(o.cotiz_ars)}</td><td>${usd(o.cotiz_usd)}</td>
+    <td class="${o.cotiz_usd&&o.sl&&o.cotiz_usd<=o.sl?'neg':''}">${usd(o.sl)}</td>
+    <td class="${o.cotiz_usd&&o.tp1&&o.cotiz_usd>=o.tp1?'pos':''}">${usd(o.tp1)}</td>
+    <td class="${o.cotiz_usd&&o.tp2&&o.cotiz_usd>=o.tp2?'pos':''}">${usd(o.tp2)}</td>
+    <td>${ars(o.inv_ars)}</td><td>${usd(o.inv_usd)}</td><td>${ars(o.actual_ars)}</td>
+    <td>${usd(o.actual_usd)}</td>
+    <td class="${colorNum(o.gcia_ars)}">${ars(o.gcia_ars)}</td>
+    <td class="${colorNum(o.rent_ars)}">${pct(o.rent_ars)}</td>
+    <td class="${colorNum(o.gcia_usd)}">${usd(o.gcia_usd)}</td>
+    <td class="${colorNum(o.rent_usd)}">${pct(o.rent_usd)}</td>
+    <td>${o.ccl_impl?ars(o.ccl_impl):'-'}</td>
+    <td><span class="badge ${o.wl==='W'?'win':'loss'}">${o.wl}</span></td>
+    <td>${o.dias}</td>
+    <td><button class="btn btn-ghost btn-icon btn-sm" onclick="editOp('${o.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-danger btn-icon btn-sm" onclick="delOp('${o.id}')"><i class="ti ti-trash"></i></button></td>
+  </tr>`).join('');
+  const tbC=document.getElementById('tbody-cerradas');
+  tbC.innerHTML=!cerradas.length?`<tr><td colspan="17"><div class="empty"><i class="ti ti-archive"></i>Sin operaciones cerradas</div></td></tr>`:cerradas.map(o=>`<tr>
+    <td class="l">${fmtDate(o.fecha_ap)}</td><td class="l">${fmtDate(o.fecha_ci)}</td>
+    <td class="l"><strong>${o.ticker_arg}</strong></td>
+    <td class="l">${o.nombre||'-'}</td>
+    <td class="l"><span style="font-size:11px;">${brokerLabel(o.broker)}</span></td>
+    <td>${ars(o.entrada_ars)}</td><td>${ars(o.salida_ars)}</td>
+    <td>${ars(o.inv_ars)}</td>
+    <td class="${colorNum(o.gcia_ars)}">${ars(o.gcia_ars)}</td>
+    <td class="${colorNum(o.rent_ars)}">${pct(o.rent_ars)}</td>
+    <td>${usd(o.entrada_usd)}</td><td>${usd(o.salida_usd)}</td>
+    <td class="${colorNum(o.gcia_usd)}">${usd(o.gcia_usd)}</td>
+    <td class="${colorNum(o.rent_usd)}">${pct(o.rent_usd)}</td>
+    <td>${o.dias}</td>
+    <td><span class="badge ${o.wl==='W'?'win':'loss'}">${o.wl}</span></td>
+    <td><button class="btn btn-ghost btn-icon btn-sm" onclick="editOp('${o.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-danger btn-icon btn-sm" onclick="delOp('${o.id}')"><i class="ti ti-trash"></i></button></td>
+  </tr>`).join('');
+}
+
+function renderRF(){
+  recalcAll();
+  const inv=state.rf.reduce((s,p)=>s+(p.inv_ars||0),0);
+  const act=state.rf.reduce((s,p)=>s+(p.act_ars||0),0);
+  const gcia=act-inv;
+  document.getElementById('kpi-rf').innerHTML=`
+    <div class="kpi"><label>Inversión total RF</label><div class="val neu">${ars(inv)}</div></div>
+    <div class="kpi"><label>Valor actual RF</label><div class="val neu">${ars(act)}</div></div>
+    <div class="kpi"><label>Ganancia no realizada</label><div class="val ${colorNum(gcia)}">${ars(gcia)}</div></div>
+    <div class="kpi"><label>Rentabilidad RF</label><div class="val ${colorNum(inv>0?gcia/inv:null)}">${pct(inv>0?gcia/inv:null)}</div></div>
+    <div class="kpi"><label>Posiciones</label><div class="val neu">${state.rf.length}</div></div>
+  `;
+  const tb=document.getElementById('tbody-rf');
+  tb.innerHTML=!state.rf.length?`<tr><td colspan="16"><div class="empty"><i class="ti ti-building-bank"></i>Sin posiciones en renta fija</div></td></tr>`:state.rf.map(p=>`<tr>
+    <td>${fmtDate(p.fecha)}</td><td><strong>${p.ticker}</strong></td>
+    <td style="max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.nombre}</td>
+    <td class="muted">${p.tipo}</td><td class="c"><span class="badge open">${p.moneda}</span></td>
+    <td><span style="font-size:11px;background:var(--bg3);padding:2px 7px;border-radius:6px;">${brokerLabel(p.broker)}</span></td>
+    <td class="r">${p.nominales?.toLocaleString('es-AR')||'-'}</td>
+    <td class="r">${p.precio_compra?.toFixed(4)||'-'}</td><td class="r">${p.precio_actual?.toFixed(4)||'-'}</td>
+    <td class="r">${ars(p.inv_ars)}</td><td class="r">${ars(p.act_ars)}</td>
+    <td class="r ${colorNum(p.gcia_ars)}">${ars(p.gcia_ars)}</td>
+    <td class="r ${colorNum(p.rent)}">${pct(p.rent)}</td>
+    <td class="r muted">${fmtDate(p.vto)}</td><td class="r muted">${p.tir?p.tir+'%':'-'}</td>
+    <td style="white-space:nowrap;"><button class="btn btn-ghost btn-icon btn-sm" onclick="editRf('${p.id}')"><i class="ti ti-edit"></i></button><button class="btn btn-danger btn-icon btn-sm" onclick="delRf('${p.id}')"><i class="ti ti-trash"></i></button></td>
+  </tr>`).join('');
+}
+
+function renderLiquidez(){
+  const l=state.liq;
+  document.getElementById('liq-ars').value=l.ars||'';
+  document.getElementById('liq-usd').value=l.usd||'';
+  document.getElementById('liq-ars-nota').value=l.ars_nota||'';
+  document.getElementById('liq-usd-nota').value=l.usd_nota||'';
+  const {ccl}=state.cfg;
+  const totalArs=(l.ars||0)+(l.usd||0)*ccl;
+  document.getElementById('liq-total-block').innerHTML=`
+    <div style="padding:16px 20px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;color:var(--text2);">Resumen de liquidez</div>
+    <div style="padding:12px 20px;">
+      <div class="liq-total-row"><span>Efectivo ARS</span><span>${ars(l.ars||0)}</span></div>
+      <div class="liq-total-row"><span>Dólares USD (${usd(l.usd||0)})</span><span>${ars((l.usd||0)*ccl)}<span style="font-size:11px;color:var(--text3);margin-left:6px;">× CCL ${ars(ccl)}</span></span></div>
+      <div class="liq-total-row"><span>Total liquidez en ARS</span><span style="color:var(--green);">${ars(totalArs)}</span></div>
+      <div class="liq-total-row" style="border-top:1px solid var(--border);margin-top:4px;"><span>Total liquidez en USD</span><span style="color:var(--blue);">${usd(ccl>0?totalArs/ccl:null)}</span></div>
+    </div>
+  `;
+}
+
+function renderDeps(){
+  const tb=document.getElementById('tbody-dep');
+  tb.innerHTML=!state.deps.length?`<tr><td colspan="5"><div class="empty"><i class="ti ti-arrows-exchange"></i>Sin movimientos</div></td></tr>`:state.deps.slice().reverse().map(d=>`<tr>
+    <td>${fmtDate(d.fecha)}</td>
+    <td class="r ${d.ars>=0?'pos':'neg'}">${ars(d.ars)}</td>
+    <td class="r ${d.ars>=0?'pos':'neg'}">${usd(d.usd)}</td>
+    <td class="r muted">${d.ccl?ars(d.ccl):'-'}</td>
+    <td><button class="btn btn-danger btn-icon btn-sm" onclick="delDep('${d.id}')"><i class="ti ti-trash"></i></button></td>
+  </tr>`).join('');
+}
+
+// ===== EXPORTAR A EXCEL =====
+window.exportXlsx=function(pagina){
+  recalcAll();
+  const wb=XLSX.utils.book_new();
+  const {ccl,ofic}=state.cfg;
+  const fmt=v=>v==null||isNaN(v)?'':v;
+  const fmtPct=v=>v==null||isNaN(v)?'':(v*100);
+  const today=new Date().toLocaleDateString('es-AR');
+
+  if(pagina==='dashboard'||pagina==='rv'){
+    // === Hoja: Operaciones Abiertas ===
+    const abiertas=state.ops.filter(o=>o.estado==='ABIERTA');
+    const headA=['Fecha','Ticker','Nombre','Sector','Broker','Cedears','Ratio','Shares',
+      'Precio entrada ARS','Precio entrada USD',
+      'Cotiz. ARS','Cotiz. USD',
+      'SL USD','TP1 USD','TP2 USD',
+      'Inversión ARS','Inversión USD',
+      'Valor actual ARS','Valor actual USD',
+      'Ganancia ARS','Rent. ARS %',
+      'Ganancia USD','Rent. USD %',
+      'CCL implícito','W/L','Días'];
+    const rowsA=abiertas.map(o=>[
+      o.fecha_ap,o.ticker_arg,o.nombre||'',o.industria||'',brokerLabel(o.broker),
+      fmt(o.cedears),fmt(o.ratio),fmt(o.shares),
+      fmt(o.entrada_ars),fmt(o.entrada_usd),
+      fmt(o.cotiz_ars),fmt(o.cotiz_usd),
+      fmt(o.sl),fmt(o.tp1),fmt(o.tp2),
+      fmt(o.inv_ars),fmt(o.inv_usd),
+      fmt(o.actual_ars),fmt(o.actual_usd),
+      fmt(o.gcia_ars),fmtPct(o.rent_ars),
+      fmt(o.gcia_usd),fmtPct(o.rent_usd),
+      fmt(o.ccl_impl),o.wl,o.dias
+    ]);
+    const wsA=XLSX.utils.aoa_to_sheet([headA,...rowsA]);
+    estilizarHoja(wsA,headA.length);
+    XLSX.utils.book_append_sheet(wb,wsA,'Abiertas');
+
+    // === Hoja: Operaciones Cerradas ===
+    const cerradas=state.ops.filter(o=>o.estado==='CERRADA');
+    const headC=['Fecha apertura','Fecha cierre','Ticker','Nombre','Broker',
+      'Precio entrada ARS','Precio salida ARS',
+      'Inversión ARS','Ganancia ARS','Rent. ARS %',
+      'Precio entrada USD','Precio salida USD',
+      'Ganancia USD','Rent. USD %','Días','W/L'];
+    const rowsC=cerradas.map(o=>[
+      o.fecha_ap,o.fecha_ci,o.ticker_arg,o.nombre||'',brokerLabel(o.broker),
+      fmt(o.entrada_ars),fmt(o.salida_ars),
+      fmt(o.inv_ars),fmt(o.gcia_ars),fmtPct(o.rent_ars),
+      fmt(o.entrada_usd),fmt(o.salida_usd),
+      fmt(o.gcia_usd),fmtPct(o.rent_usd),o.dias,o.wl
+    ]);
+    const wsC=XLSX.utils.aoa_to_sheet([headC,...rowsC]);
+    estilizarHoja(wsC,headC.length);
+    XLSX.utils.book_append_sheet(wb,wsC,'Cerradas');
+  }
+
+  if(pagina==='dashboard'){
+    // === Hoja: Distribución ===
+    const liqArs=(state.liq.ars||0)+(state.liq.usd||0)*ccl;
+    const abiertas=state.ops.filter(o=>o.estado==='ABIERTA');
+    const rv_act=abiertas.reduce((s,o)=>s+(o.actual_ars||0),0);
+    const rf_act=state.rf.reduce((s,p)=>s+(p.act_ars||p.inv_ars||0),0);
+    const total=rv_act+rf_act+liqArs||1;
+    const distRows=[
+      ['Renta Variable',rv_act,ccl>0?rv_act/ccl:0,(rv_act/total*100)],
+      ['Renta Fija',rf_act,ccl>0?rf_act/ccl:0,(rf_act/total*100)],
+      ['Liquidez ARS',state.liq.ars||0,ccl>0?(state.liq.ars||0)/ccl:0,((state.liq.ars||0)/total*100)],
+      ['Liquidez USD',(state.liq.usd||0)*ccl,state.liq.usd||0,((state.liq.usd||0)*ccl/total*100)],
+    ];
+    const wsDist=XLSX.utils.aoa_to_sheet([
+      ['Categoría','Monto ARS','Equivalente USD','% Cartera'],
+      ...distRows.filter(r=>r[1]>0),
+      ['Total',total,ccl>0?total/ccl:0,100]
+    ]);
+    estilizarHoja(wsDist,4);
+    XLSX.utils.book_append_sheet(wb,wsDist,'Distribución');
+  }
+
+  if(pagina==='rf'){
+    // === Hoja: Renta Fija ===
+    const headRF=['Fecha','Ticker','Instrumento','Tipo','Moneda','Broker',
+      'Nominales','Precio compra','Precio actual',
+      'Inversión ARS','Valor actual ARS','Ganancia ARS','Rent. %',
+      'Vencimiento','TIR %','Notas'];
+    const rowsRF=state.rf.map(p=>[
+      p.fecha,p.ticker,p.nombre,p.tipo,p.moneda,brokerLabel(p.broker),
+      fmt(p.nominales),fmt(p.precio_compra),fmt(p.precio_actual),
+      fmt(p.inv_ars),fmt(p.act_ars),fmt(p.gcia_ars),fmtPct(p.rent),
+      p.vto||'',fmt(p.tir),p.notas||''
+    ]);
+    const wsRF=XLSX.utils.aoa_to_sheet([headRF,...rowsRF]);
+    estilizarHoja(wsRF,headRF.length);
+    XLSX.utils.book_append_sheet(wb,wsRF,'Renta Fija');
+  }
+
+  if(pagina==='liquidez'){
+    // === Hoja: Liquidez ===
+    const l=state.liq;
+    const liqArs=(l.ars||0)+(l.usd||0)*ccl;
+    const wsLiq=XLSX.utils.aoa_to_sheet([
+      ['Concepto','Monto','Moneda','Descripción'],
+      ['Liquidez en pesos',l.ars||0,'ARS',l.ars_nota||''],
+      ['Liquidez en dólares',l.usd||0,'USD',l.usd_nota||''],
+      ['Total en ARS',liqArs,'ARS','Dólares convertidos al CCL '+ars(ccl)],
+      ['Total en USD',ccl>0?liqArs/ccl:0,'USD',''],
+    ]);
+    estilizarHoja(wsLiq,4);
+    XLSX.utils.book_append_sheet(wb,wsLiq,'Liquidez');
+  }
+
+  if(pagina==='depositos'){
+    // === Hoja: Depósitos y Retiros ===
+    const headDep=['Fecha','Monto ARS','Monto USD','CCL al momento'];
+    const rowsDep=state.deps.map(d=>[d.fecha,d.ars,fmt(d.usd),fmt(d.ccl)]);
+    const total_ars=state.deps.reduce((s,d)=>s+(d.ars||0),0);
+    const wsDep=XLSX.utils.aoa_to_sheet([
+      headDep,...rowsDep,
+      ['Total',total_ars,'','']
+    ]);
+    estilizarHoja(wsDep,4);
+    XLSX.utils.book_append_sheet(wb,wsDep,'Depósitos y Retiros');
+  }
+
+  // Si es dashboard, agregar también depósitos como referencia
+  if(pagina==='dashboard'){
+    const headDep=['Fecha','Monto ARS','Monto USD','CCL al momento'];
+    const rowsDep=state.deps.map(d=>[d.fecha,d.ars,fmt(d.usd),fmt(d.ccl)]);
+    const wsDep=XLSX.utils.aoa_to_sheet([headDep,...rowsDep]);
+    estilizarHoja(wsDep,4);
+    XLSX.utils.book_append_sheet(wb,wsDep,'Depósitos');
+  }
+
+  const nombres={dashboard:'Cartera_Completa',rv:'Renta_Variable',rf:'Renta_Fija',liquidez:'Liquidez',depositos:'Depositos_Retiros'};
+  const fecha=new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb,`${nombres[pagina]}_${fecha}.xlsx`);
+};
+
+function estilizarHoja(ws,ncols){
+  // Ancho automático razonable por columna
+  const range=XLSX.utils.decode_range(ws['!ref']||'A1');
+  ws['!cols']=[];
+  for(let c=0;c<=range.e.c;c++){
+    let max=10;
+    for(let r=range.s.r;r<=range.e.r;r++){
+      const cell=ws[XLSX.utils.encode_cell({r,c})];
+      if(cell&&cell.v!=null) max=Math.max(max,String(cell.v).length+2);
+    }
+    ws['!cols'].push({wch:Math.min(max,30)});
+  }
+}
+
+// NAV
+const pages=['dashboard','rv','rf','liquidez','depositos','config'];
+function goto(p){
+  pages.forEach(k=>{
+    document.getElementById('page-'+k).classList.toggle('active',k===p);
+    document.querySelector(`.nav-item[data-page="${k}"]`).classList.toggle('active',k===p);
+  });
+  const titles={dashboard:'Dashboard',rv:'Renta Variable',rf:'Renta Fija',liquidez:'Liquidez',depositos:'Depósitos / Retiros',config:'Configuración'};
+  document.getElementById('topbar-title').textContent=titles[p];
+  const act=document.getElementById('topbar-actions');
+  act.innerHTML='';
+  if(p==='dashboard'){
+    act.innerHTML=`<button class="btn btn-ghost btn-sm" onclick="exportXlsx('dashboard')"><i class="ti ti-file-spreadsheet"></i> Exportar Excel</button>`;
+  }
+  if(p==='rv'){
+    act.innerHTML=`<button class="btn btn-ghost btn-sm" onclick="exportXlsx('rv')"><i class="ti ti-file-spreadsheet"></i> Exportar Excel</button><button class="btn btn-ghost btn-sm" id="btn-refresh-cotiz"><i class="ti ti-refresh"></i> Actualizar cotizaciones</button><button class="btn btn-primary btn-sm" onclick="openModalRV()"><i class="ti ti-plus"></i> Nueva operación</button>`;
+    document.getElementById('btn-refresh-cotiz').onclick=()=>fetchCotizaciones(true);
+  }
+  if(p==='rf'){
+    act.innerHTML=`<button class="btn btn-ghost btn-sm" onclick="exportXlsx('rf')"><i class="ti ti-file-spreadsheet"></i> Exportar Excel</button>`;
+  }
+  if(p==='liquidez'){
+    act.innerHTML=`<button class="btn btn-ghost btn-sm" onclick="exportXlsx('liquidez')"><i class="ti ti-file-spreadsheet"></i> Exportar Excel</button>`;
+  }
+  if(p==='depositos'){
+    act.innerHTML=`<button class="btn btn-ghost btn-sm" onclick="exportXlsx('depositos')"><i class="ti ti-file-spreadsheet"></i> Exportar Excel</button>`;
+  }
+  if(p==='dashboard') renderDashboard();
+  if(p==='rv') renderRV();
+  if(p==='rf') renderRF();
+  if(p==='liquidez') renderLiquidez();
+  if(p==='depositos') renderDeps();
+  if(p==='config'){
+    updateTcFields();
+    // Cargar API key guardada
+    if(state.cfg.apikey) document.getElementById('cfg-apikey').value=state.cfg.apikey;
+  }
+}
+document.querySelectorAll('.nav-item').forEach(el=>el.addEventListener('click',()=>goto(el.dataset.page)));
+
+// === MODAL RV ===
+window.openModalRV=function(id=null){
+  editId=id;
+  document.getElementById('modal-rv-title').textContent=id?'Editar operación':'Nueva operación';
+  const f=id?state.ops.find(o=>o.id===id):{};
+  ['f-fecha-ap','f-estado','f-fecha-ci','f-ticker-arg','f-cedears','f-ratio',
+   'f-entrada-ars','f-entrada-usd','f-sl','f-tp1','f-tp2',
+   'f-cotiz-ars','f-cotiz-usd','f-salida-ars','f-salida-usd'].forEach(i=>{
+    document.getElementById(i).value=f[i.replace('f-','').replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]||'';
+  });
+  document.getElementById('f-fecha-ap').value=toISODate(f.fecha_ap);
+  document.getElementById('f-estado').value=f.estado||'ABIERTA';
+  document.getElementById('f-fecha-ci').value=toISODate(f.fecha_ci);
+  document.getElementById('f-ticker-arg').value=f.ticker_arg||'';
+  document.getElementById('f-cedears').value=f.cedears||'';
+  document.getElementById('f-ratio').value=f.ratio||'';
+  document.getElementById('f-entrada-ars').value=f.entrada_ars||'';
+  document.getElementById('f-entrada-usd').value=f.entrada_usd||'';
+  document.getElementById('f-sl').value=f.sl||'';
+  document.getElementById('f-tp1').value=f.tp1||'';
+  document.getElementById('f-tp2').value=f.tp2||'';
+  document.getElementById('f-cotiz-ars').value=f.cotiz_ars||'';
+  document.getElementById('f-cotiz-usd').value=f.cotiz_usd||'';
+  document.getElementById('f-salida-ars').value=f.salida_ars||'';
+  document.getElementById('f-salida-usd').value=f.salida_usd||'';
+  // Broker
+  const brokerVal=f.broker||'';
+  const brokerSel=document.getElementById('f-broker');
+  const knownBrokers=['BULL','IOL','PPB','BIND','BALANZ','COCOS'];
+  if(knownBrokers.includes(brokerVal)){brokerSel.value=brokerVal;document.getElementById('f-broker-custom').value='';}
+  else if(brokerVal){brokerSel.value='OTRO';document.getElementById('f-broker-custom').value=brokerVal;}
+  else{brokerSel.value='';document.getElementById('f-broker-custom').value='';}
+  updateModalCalc();
+  document.getElementById('modal-rv').style.display='flex';
+};
+function closeModalRV(){document.getElementById('modal-rv').style.display='none';editId=null;}
+document.getElementById('btn-close-modal').onclick=closeModalRV;
+document.getElementById('btn-cancel-rv').onclick=closeModalRV;
+
+function updateModalCalc(){
+  const ticker=document.getElementById('f-ticker-arg').value.trim().toUpperCase();
+  if(ticker&&RATIOS[ticker]&&!document.getElementById('f-ratio').value){
+    document.getElementById('f-ratio').value=RATIOS[ticker];
+  }
+  document.getElementById('f-nombre').value=SECTORES[ticker]?ticker:'';
+  document.getElementById('f-industria').value=SECTORES[ticker]||'';
+  const ced=parseFloat(document.getElementById('f-cedears').value)||0;
+  const rat=parseFloat(document.getElementById('f-ratio').value)||0;
+  const shares=ced>0&&rat>0?+(ced/rat).toFixed(4):'';
+  document.getElementById('f-shares').value=shares||'';
+  const eArs=parseFloat(document.getElementById('f-entrada-ars').value)||0;
+  const eUsd=parseFloat(document.getElementById('f-entrada-usd').value)||0;
+  const invArs=ced>0&&eArs>0?+(ced*eArs):null;
+  const invUsd=shares&&eUsd>0?+(shares*eUsd):null;
+  document.getElementById('f-inv-ars').value=invArs!=null?invArs.toFixed(2):'';
+  document.getElementById('f-inv-usd').value=invUsd!=null?invUsd.toFixed(4):'';
+  const estado=document.getElementById('f-estado').value;
+  if(estado==='ABIERTA'){
+    const cArs=parseFloat(document.getElementById('f-cotiz-ars').value)||0;
+    const cUsd=parseFloat(document.getElementById('f-cotiz-usd').value)||0;
+    const actArs=ced>0&&cArs>0?+(ced*cArs):null;
+    const actUsd=shares&&cUsd>0?+(shares*cUsd):null;
+    document.getElementById('f-actual-ars').value=actArs!=null?actArs.toFixed(2):'';
+    document.getElementById('f-actual-usd').value=actUsd!=null?actUsd.toFixed(4):'';
+    const gciaArs=actArs!=null&&invArs!=null?+(actArs-invArs):null;
+    const gciaUsd=actUsd!=null&&invUsd!=null?+(actUsd-invUsd):null;
+    document.getElementById('f-gcia-ars').value=gciaArs!=null?gciaArs.toFixed(2):'';
+    document.getElementById('f-rent-ars').value=gciaArs!=null&&invArs?((gciaArs/invArs)*100).toFixed(2)+'%':'';
+    document.getElementById('f-gcia-usd').value=gciaUsd!=null?gciaUsd.toFixed(4):'';
+    document.getElementById('f-rent-usd').value=gciaUsd!=null&&invUsd?((gciaUsd/invUsd)*100).toFixed(2)+'%':'';
+    const cclI=cArs&&cUsd&&cUsd>0?+(cArs/cUsd):null;
+    document.getElementById('f-ccl-impl').value=cclI!=null?cclI.toFixed(2):'';
+    document.getElementById('f-wl').value=gciaArs!=null?(gciaArs>=0?'W':'L'):'';
+  }else{
+    const sArs=parseFloat(document.getElementById('f-salida-ars').value)||0;
+    const sUsd=parseFloat(document.getElementById('f-salida-usd').value)||0;
+    const svArs=ced>0&&sArs>0?+(ced*sArs):null;
+    const svUsd=shares&&sUsd>0?+(shares*sUsd):null;
+    document.getElementById('f-actual-ars').value=svArs!=null?svArs.toFixed(2):'';
+    document.getElementById('f-actual-usd').value=svUsd!=null?svUsd.toFixed(4):'';
+    const gciaArs=svArs!=null&&invArs!=null?+(svArs-invArs):null;
+    const gciaUsd=svUsd!=null&&invUsd!=null?+(svUsd-invUsd):null;
+    document.getElementById('f-gcia-ars').value=gciaArs!=null?gciaArs.toFixed(2):'';
+    document.getElementById('f-rent-ars').value=gciaArs!=null&&invArs?((gciaArs/invArs)*100).toFixed(2)+'%':'';
+    document.getElementById('f-gcia-usd').value=gciaUsd!=null?gciaUsd.toFixed(4):'';
+    document.getElementById('f-rent-usd').value=gciaUsd!=null&&invUsd?((gciaUsd/invUsd)*100).toFixed(2)+'%':'';
+    const cclI=eArs&&eUsd&&eUsd>0?+(eArs/eUsd):null;
+    document.getElementById('f-ccl-impl').value=cclI!=null?cclI.toFixed(2):'';
+    document.getElementById('f-wl').value=gciaArs!=null?(gciaArs>=0?'W':'L'):'';
+  }
+  const fechaAp=document.getElementById('f-fecha-ap').value;
+  const fechaCi=document.getElementById('f-fecha-ci').value;
+  const fechaCierre=(estado==='CERRADA'&&fechaCi)?fechaCi:null;
+  document.getElementById('f-dias').value=fechaAp?daysBetween(fechaAp,fechaCierre):'';
+}
+['f-ticker-arg','f-cedears','f-ratio','f-entrada-ars','f-entrada-usd','f-cotiz-ars','f-cotiz-usd','f-salida-ars','f-salida-usd','f-estado','f-fecha-ap','f-fecha-ci'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',updateModalCalc);
+});
+document.getElementById('f-ticker-arg').addEventListener('blur',()=>{
+  const t=document.getElementById('f-ticker-arg').value.toUpperCase();
+  document.getElementById('f-ticker-arg').value=t;
+  if(t&&RATIOS[t]&&!document.getElementById('f-ratio').value) document.getElementById('f-ratio').value=RATIOS[t];
+  updateModalCalc();
+});
+
+document.getElementById('btn-save-rv').onclick=()=>{
+  const ticker_arg=document.getElementById('f-ticker-arg').value.trim().toUpperCase();
+  const fecha_ap=document.getElementById('f-fecha-ap').value;
+  if(!ticker_arg||!fecha_ap){alert('Ticker ARG y Fecha apertura son obligatorios.');return;}
+  const brokerSel=document.getElementById('f-broker').value;
+  const brokerCustom=document.getElementById('f-broker-custom').value.trim();
+  const broker=brokerSel==='OTRO'?brokerCustom||'OTRO':brokerSel;
+  const op={
+    id:editId||genId(),
+    fecha_ap:toISODate(document.getElementById('f-fecha-ap').value),
+    estado:document.getElementById('f-estado').value,
+    fecha_ci:toISODate(document.getElementById('f-fecha-ci').value)||null,
+    ticker_arg,nombre:SECTORES[ticker_arg]?ticker_arg:'',
+    industria:SECTORES[ticker_arg]||'',broker,
+    cedears:parseFloat(document.getElementById('f-cedears').value)||0,
+    ratio:parseFloat(document.getElementById('f-ratio').value)||RATIOS[ticker_arg]||1,
+    entrada_ars:parseFloat(document.getElementById('f-entrada-ars').value)||null,
+    entrada_usd:parseFloat(document.getElementById('f-entrada-usd').value)||null,
+    sl:parseFloat(document.getElementById('f-sl').value)||null,
+    tp1:parseFloat(document.getElementById('f-tp1').value)||null,
+    tp2:parseFloat(document.getElementById('f-tp2').value)||null,
+    cotiz_ars:parseFloat(document.getElementById('f-cotiz-ars').value)||null,
+    cotiz_usd:parseFloat(document.getElementById('f-cotiz-usd').value)||null,
+    salida_ars:parseFloat(document.getElementById('f-salida-ars').value)||null,
+    salida_usd:parseFloat(document.getElementById('f-salida-usd').value)||null,
+  };
+  calcOp(op);
+  if(editId){state.ops=state.ops.map(o=>o.id===editId?op:o);}else{state.ops.push(op);}
+  save();closeModalRV();renderRV();
+};
+window.editOp=id=>openModalRV(id);
+window.delOp=id=>{if(!confirm('¿Eliminar esta operación?'))return;state.ops=state.ops.filter(o=>o.id!==id);save();renderRV();};
+
+// === MODAL RF ===
+function openModalRF(id=null){
+  editRfId=id;
+  document.getElementById('modal-rf-title').textContent=id?'Editar posición RF':'Nueva posición RF';
+  const f=id?state.rf.find(p=>p.id===id):{};
+  document.getElementById('rf-fecha').value=f.fecha||'';
+  document.getElementById('rf-ticker').value=f.ticker||'';
+  document.getElementById('rf-nombre').value=f.nombre||'';
+  document.getElementById('rf-tipo').value=f.tipo||'Bono soberano';
+  document.getElementById('rf-moneda').value=f.moneda||'USD';
+  document.getElementById('rf-broker').value=f.broker||'';
+  document.getElementById('rf-nominales').value=f.nominales||'';
+  document.getElementById('rf-precio-compra').value=f.precio_compra||'';
+  document.getElementById('rf-precio-actual').value=f.precio_actual||'';
+  document.getElementById('rf-vto').value=f.vto||'';
+  document.getElementById('rf-tir').value=f.tir||'';
+  document.getElementById('rf-notas').value=f.notas||'';
+  updateRFCalc();
+  document.getElementById('modal-rf').style.display='flex';
+}
+function closeModalRF(){document.getElementById('modal-rf').style.display='none';editRfId=null;}
+document.getElementById('btn-close-rf').onclick=closeModalRF;
+document.getElementById('btn-cancel-rf').onclick=closeModalRF;
+document.getElementById('btn-new-rf').onclick=()=>openModalRF();
+function updateRFCalc(){
+  const n=parseFloat(document.getElementById('rf-nominales').value)||0;
+  const pc=parseFloat(document.getElementById('rf-precio-compra').value)||0;
+  const pa=parseFloat(document.getElementById('rf-precio-actual').value)||0;
+  const inv=n>0&&pc>0?+(n*pc):null,act=n>0&&pa>0?+(n*pa):null;
+  const gcia=inv!=null&&act!=null?+(act-inv):null;
+  document.getElementById('rf-inv-ars').value=inv!=null?inv.toFixed(2):'';
+  document.getElementById('rf-act-ars').value=act!=null?act.toFixed(2):'';
+  document.getElementById('rf-gcia-ars').value=gcia!=null?gcia.toFixed(2):'';
+  document.getElementById('rf-rent').value=gcia!=null&&inv?((gcia/inv)*100).toFixed(2)+'%':'';
+}
+['rf-nominales','rf-precio-compra','rf-precio-actual'].forEach(id=>document.getElementById(id).addEventListener('input',updateRFCalc));
+document.getElementById('btn-save-rf').onclick=()=>{
+  const ticker=document.getElementById('rf-ticker').value.trim().toUpperCase();
+  const nombre=document.getElementById('rf-nombre').value.trim();
+  if(!ticker||!nombre){alert('Ticker y nombre son obligatorios.');return;}
+  const p={
+    id:editRfId||genId(),fecha:document.getElementById('rf-fecha').value,
+    ticker,nombre,tipo:document.getElementById('rf-tipo').value,
+    moneda:document.getElementById('rf-moneda').value,
+    broker:document.getElementById('rf-broker').value,
+    nominales:parseFloat(document.getElementById('rf-nominales').value)||0,
+    precio_compra:parseFloat(document.getElementById('rf-precio-compra').value)||null,
+    precio_actual:parseFloat(document.getElementById('rf-precio-actual').value)||null,
+    vto:document.getElementById('rf-vto').value||null,
+    tir:parseFloat(document.getElementById('rf-tir').value)||null,
+    notas:document.getElementById('rf-notas').value,
+  };
+  calcRf(p);
+  if(editRfId){state.rf=state.rf.map(x=>x.id===editRfId?p:x);}else{state.rf.push(p);}
+  save();closeModalRF();renderRF();
+};
+window.editRf=id=>openModalRF(id);
+window.delRf=id=>{if(!confirm('¿Eliminar esta posición?'))return;state.rf=state.rf.filter(p=>p.id!==id);save();renderRF();};
+
+// Liquidez
+document.getElementById('btn-save-liq').onclick=()=>{
+  state.liq.ars=parseFloat(document.getElementById('liq-ars').value)||0;
+  state.liq.usd=parseFloat(document.getElementById('liq-usd').value)||0;
+  state.liq.ars_nota=document.getElementById('liq-ars-nota').value;
+  state.liq.usd_nota=document.getElementById('liq-usd-nota').value;
+  save();renderLiquidez();
+  const m=document.getElementById('liq-msg');m.style.display='block';setTimeout(()=>m.style.display='none',2000);
+};
+
+// Depósitos
+document.getElementById('btn-add-dep').onclick=()=>{
+  document.getElementById('d-fecha').value=new Date().toISOString().slice(0,10);
+  document.getElementById('d-ars').value='';
+  document.getElementById('d-ccl').value=state.cfg.ccl||'';
+  document.getElementById('d-usd').value='';
+  document.getElementById('modal-dep').style.display='flex';
+};
+document.getElementById('btn-close-dep').onclick=()=>document.getElementById('modal-dep').style.display='none';
+document.getElementById('btn-cancel-dep').onclick=()=>document.getElementById('modal-dep').style.display='none';
+['d-ars','d-ccl'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{
+  const v=parseFloat(document.getElementById('d-ars').value)||0;
+  const c=parseFloat(document.getElementById('d-ccl').value)||state.cfg.ccl||1;
+  document.getElementById('d-usd').value=c>0?(v/c).toFixed(2):'';
+}));
+document.getElementById('btn-save-dep').onclick=()=>{
+  const fecha=document.getElementById('d-fecha').value,ars_v=parseFloat(document.getElementById('d-ars').value);
+  if(!fecha||isNaN(ars_v)){alert('Fecha y monto ARS son obligatorios.');return;}
+  const ccl_v=parseFloat(document.getElementById('d-ccl').value)||state.cfg.ccl||1;
+  state.deps.push({id:genId(),fecha,ars:ars_v,ccl:ccl_v,usd:ccl_v>0?+(ars_v/ccl_v):null});
+  save();document.getElementById('modal-dep').style.display='none';renderDeps();
+};
+window.delDep=id=>{if(!confirm('¿Eliminar este movimiento?'))return;state.deps=state.deps.filter(d=>d.id!==id);save();renderDeps();};
+
+// Config
+document.getElementById('btn-refresh-tc').onclick=()=>fetchTiposCambio(true);
+document.getElementById('btn-save-cfg').onclick=()=>{
+  state.cfg.ccl=parseFloat(document.getElementById('cfg-ccl').value)||state.cfg.ccl;
+  state.cfg.ofic=parseFloat(document.getElementById('cfg-ofic').value)||state.cfg.ofic;
+  save();updateTcFields();
+  const m=document.getElementById('cfg-msg');m.style.display='block';setTimeout(()=>m.style.display='none',2000);
+};
+// API key
+document.getElementById('btn-toggle-key').onclick=()=>{
+  const f=document.getElementById('cfg-apikey');
+  f.type=f.type==='password'?'text':'password';
+};
+document.getElementById('btn-save-apikey').onclick=()=>{
+  const key=document.getElementById('cfg-apikey').value.trim();
+  if(!key){alert('Ingresá una API key válida.');return;}
+  state.cfg.apikey=key;
+  save();
+  const m=document.getElementById('apikey-msg');
+  m.textContent='API key guardada ✓';m.style.color='var(--green)';m.style.display='block';
+  setTimeout(()=>m.style.display='none',3000);
+};
+document.getElementById('btn-test-apikey').onclick=async()=>{
+  const key=document.getElementById('cfg-apikey').value.trim();
+  if(!key){alert('Primero guardá una API key.');return;}
+  const m=document.getElementById('apikey-msg');
+  m.textContent='Probando...';m.style.color='var(--text2)';m.style.display='block';
+  try{
+    const r=await fetch(`https://api.twelvedata.com/price?symbol=AAPL&apikey=${key}`,
+      {signal:AbortSignal.timeout(8000)});
+    const d=await r.json();
+    if(d.price&&parseFloat(d.price)>0){
+      m.textContent=`✓ Conexión OK — AAPL: U$S ${parseFloat(d.price).toFixed(2)}`;
+      m.style.color='var(--green)';
+    } else {
+      m.textContent=`✗ Error: ${d.message||'Respuesta inesperada'}`;
+      m.style.color='var(--red)';
+    }
+  }catch{
+    m.textContent='✗ Sin conexión con Twelve Data';
+    m.style.color='var(--red)';
+  }
+};
+
+document.getElementById('btn-export').onclick=()=>{
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cartera_backup_'+new Date().toISOString().slice(0,10)+'.json';a.click();
+};
+document.getElementById('inp-import').addEventListener('change',e=>{
+  const file=e.target.files[0];if(!file)return;
+  const r=new FileReader();r.onload=ev=>{try{state=JSON.parse(ev.target.result);save();alert('Importación exitosa.');goto('dashboard');}catch{alert('Archivo JSON inválido.');}};r.readAsText(file);
+});
+document.getElementById('btn-clear').onclick=()=>{
+  if(!confirm('¿Borrar TODOS los datos?'))return;state=fresh();save();goto('dashboard');
+};
+
+// ===== COTIZACIONES AUTOMÁTICAS =====
+// Para cada posición abierta busca:
+//   - Precio ARS: ticker_arg + ".BA"  (ej: MSFT.BA en BCBA)
+//   - Precio USD: ticker_arg directo   (ej: MSFT en NYSE/NASDAQ)
+// Si Yahoo no devuelve precio, conserva el último valor guardado manualmente.
+
+async function fetchCotizaciones(force=false){
+  const abiertas=state.ops.filter(o=>o.estado==='ABIERTA');
+  if(!abiertas.length) return;
+
+  // Sin API key mostrar aviso y salir
+  if(!state.cfg.apikey){
+    const bar=document.getElementById('cotiz-status-bar');
+    const spin=document.getElementById('cotiz-spin');
+    const msg=document.getElementById('cotiz-status-msg');
+    if(bar){
+      bar.style.display='flex';
+      if(spin) spin.style.display='none';
+      msg.innerHTML='⚠ Configurá tu API key de <strong>Twelve Data</strong> en la pestaña Configuración para activar la actualización automática.';
+      msg.style.color='var(--amber)';
+    }
+    return;
+  }
+
+  // Caché de 10 min salvo forzado
+  const lastUp=state.cfg.lastCotizUpdate;
+  if(!force&&lastUp&&(Date.now()-lastUp)<10*60*1000) return;
+
+  // Mostrar barra de estado
+  const bar=document.getElementById('cotiz-status-bar');
+  const spin=document.getElementById('cotiz-spin');
+  const msg=document.getElementById('cotiz-status-msg');
+  const lastUpEl=document.getElementById('cotiz-last-update');
+  if(bar){bar.style.display='flex';spin.style.display='inline-block';msg.textContent=`Actualizando cotizaciones (0/${abiertas.length})...`;}
+
+  // Recolectar tickers únicos NYSE/NASDAQ (no BCBA — se calcula desde USD)
+  const tickersUSD=[...new Set(abiertas.map(o=>o.ticker_arg).filter(Boolean))];
+
+  // Fetch en lotes de 5 para respetar límite de 8 llamadas/min de Twelve Data
+  const priceCache={};
+  async function batchFetch(symbols){
+    const BATCH=5;
+    for(let i=0;i<symbols.length;i+=BATCH){
+      const batch=symbols.slice(i,i+BATCH);
+      await Promise.all(batch.map(async sym=>{
+        if(priceCache[sym]!==undefined) return;
+        priceCache[sym]=await fetchPrice(sym);
+      }));
+      if(bar) msg.textContent=`Actualizando cotizaciones (${Math.min(i+BATCH,symbols.length)}/${tickersUSD.length})...`;
+      // Pausa entre lotes para no superar límite de llamadas por minuto
+      if(i+BATCH<symbols.length) await new Promise(r=>setTimeout(r,1500));
+    }
+  }
+
+  await batchFetch(tickersUSD);
+
+  // Aplicar precios: USD directo, ARS derivado de USD × ratio × CCL
+  const ccl=state.cfg.ccl||1;
+  let actualizadas=0;
+  state.ops=state.ops.map(op=>{
+    if(op.estado!=='ABIERTA') return op;
+    const pUsd=priceCache[op.ticker_arg];
+    let changed=false;
+    if(pUsd!=null&&pUsd>0){
+      op.cotiz_usd=+pUsd.toFixed(4);
+      // Precio ARS por CEDEAR = precio USD por share ÷ ratio × CCL
+      // (el ratio es Cedears/Share, entonces 1 CEDEAR = 1/ratio shares)
+      const ratio=op.ratio||1;
+      op.cotiz_ars=+(pUsd/ratio*ccl).toFixed(2);
+      changed=true;
+    }
+    if(changed){calcOp(op);actualizadas++;}
+    return op;
+  });
+
+  state.cfg.lastCotizUpdate=actualizadas>0?Date.now():lastUp||null;
+  save();
+
+  // Actualizar UI
+  if(bar){
+    spin.style.display='none';
+    if(actualizadas>0){
+      msg.textContent=`✓ ${actualizadas} posición${actualizadas>1?'es':''} actualizada${actualizadas>1?'s':''}`;
+      msg.style.color='var(--green)';
+    }else{
+      msg.innerHTML='⚠ No se pudo conectar con el servidor de precios. <strong>Solución:</strong> abrí el archivo desde un servidor local — ejecutá <code style="background:var(--bg3);padding:2px 6px;border-radius:4px;">npx serve .</code> en la carpeta del archivo y accedé desde <code style="background:var(--bg3);padding:2px 6px;border-radius:4px;">http://localhost:3000</code>';
+      msg.style.color='var(--amber)';
+    }
+    if(lastUpEl) lastUpEl.textContent='Última actualización: '+new Date().toLocaleTimeString('es-AR');
+    setTimeout(()=>{bar.style.display='none';msg.style.color='var(--text2)';},4000);
+  }
+
+  // Re-render si la página RV está visible
+  if(document.getElementById('page-rv').classList.contains('active')) renderRV();
+  if(document.getElementById('page-dashboard').classList.contains('active')) renderDashboard();
+}
+
+// Init
+goto('dashboard');
+// Actualizar TC al inicio (sin forzar — respeta caché de 15 min)
+fetchTiposCambio(false);
+// Actualizar cotizaciones al inicio (sin forzar — respeta caché de 10 min)
+fetchCotizaciones(false);
+</script>
+</body>
+</html>
